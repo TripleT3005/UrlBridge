@@ -14,6 +14,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Changed
 - The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
 - `--validate` also warns about Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` and other programs that can turn a value from a link into code.
+- The exe no longer needs the Visual C++ Redistributable, because the C runtime is now built in.
 
 #### Fixed
 - Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
@@ -29,6 +30,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Geändert
 - Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
 - `--validate` warnt auch bei Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` und weiteren Programmen, bei denen aus einem Wert im Link Code werden kann.
+- Die exe braucht das Visual C++ Redistributable nicht mehr, weil die C-Laufzeit jetzt eingebaut ist.
 
 #### Behoben
 - Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
