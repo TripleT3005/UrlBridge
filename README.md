@@ -27,7 +27,7 @@ Which protocols exist, which program each one starts and which values are allowe
 ### Installation
 Download `UrlBridge-<version>-windows-x64.zip` from [Releases](../../releases) and extract it. Installation requires administrator rights; UrlBridge is always installed for all users.
 
-The program is not signed, so SmartScreen or your antivirus may warn. The ZIP has a `.sha256` file to verify the download, and the release notes link a VirusTotal scan. Changes are listed in the [changelog](CHANGELOG.md).
+The program is not signed, so SmartScreen or your antivirus may warn. The ZIP has a `.sha256` file to verify the download, and the release notes link a VirusTotal scan. From the next version on, the ZIP also has a build provenance attestation showing that GitHub Actions built it from this repository; check it with `gh attestation verify FILE --repo TripleT3005/UrlBridge`. Changes are listed in the [changelog](CHANGELOG.md).
 
 1. Write your configuration based on `UrlBridge.example.json` (see [Configuration](#configuration)).
 2. Run the installer from an elevated Windows PowerShell:
@@ -203,11 +203,9 @@ UrlBridge is written in Rust (1.90 or later, MSVC toolchain) and only depends on
 cargo build --release
 ```
 
-`scripts\New-Package.ps1` builds the program and collects the package in `dist\UrlBridge-<version>`; with `-Zip` it also creates the release archive and its `.sha256` file.
-
 The icons in [`assets/icons`](assets/icons) (ICO and PNG in all common sizes) are generated from `icon.svg` with [`render-icons.mjs`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/render-icons.mjs), which needs Node.js and Edge or Chrome: `node render-icons.mjs assets/icons`.
 
-The license list for releases is created with Python 3 (standard library only): `python scripts/third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. `python -m unittest discover -s scripts` tests the script.
+The license list for releases is created with [`third_party_licenses.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/third_party_licenses.py), which needs Python 3 (standard library only): `python third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. The script and its tests are shared by several projects and maintained, like the [workflow actions](https://github.com/TripleT3005/TripleT3005/tree/main/actions) that build and check the release archive, in `TripleT3005/TripleT3005`.
 
 A release is created automatically when a new version in `Cargo.toml` reaches `main`. Each version needs a section with English and German notes in [CHANGELOG.md](CHANGELOG.md), which becomes the release notes. The release workflow checks the format of the changelog and fails without this section, also in its dry run in pull requests that change the version or the changelog.
 
@@ -218,7 +216,7 @@ Dependabot updates of components built into UrlBridge are not entered in the cha
 ### License
 [MIT](LICENSE)
 
-Release packages include `THIRD-PARTY-LICENSES.txt` with the licenses of all third-party components built into UrlBridge. The CI fails if a dependency uses a license that is not on the allow list in [`scripts/third_party_licenses.py`](scripts/third_party_licenses.py).
+Release packages include `THIRD-PARTY-LICENSES.txt` with the licenses of all third-party components built into UrlBridge. The CI fails if a dependency uses a license that is not on the allow list in [`third_party_licenses.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/third_party_licenses.py).
 
 ## Deutsch
 
@@ -243,7 +241,7 @@ Welche Protokolle es gibt, welches Programm sie starten und welche Werte erlaubt
 ### Installation
 `UrlBridge-<Version>-windows-x64.zip` von [Releases](../../releases) herunterladen und entpacken. Die Installation braucht Administratorrechte; UrlBridge wird immer für alle Benutzer installiert.
 
-Das Programm ist nicht signiert, daher können SmartScreen oder der Virenscanner warnen. Zur ZIP gibt es eine `.sha256`-Datei zum Prüfen des Downloads, und die Release-Notizen verlinken einen VirusTotal-Scan. Änderungen stehen im [Changelog](CHANGELOG.md).
+Das Programm ist nicht signiert, daher können SmartScreen oder der Virenscanner warnen. Zur ZIP gibt es eine `.sha256`-Datei zum Prüfen des Downloads, und die Release-Notizen verlinken einen VirusTotal-Scan. Ab der nächsten Version hat die ZIP zusätzlich einen Herkunftsnachweis, der zeigt, dass GitHub Actions sie aus diesem Repository gebaut hat; prüfbar mit `gh attestation verify DATEI --repo TripleT3005/UrlBridge`. Änderungen stehen im [Changelog](CHANGELOG.md).
 
 1. Die eigene Konfiguration nach dem Muster von `UrlBridge.example.json` schreiben (siehe [Konfiguration](#konfiguration)).
 2. Das Installationsskript in einer Windows PowerShell mit Administratorrechten ausführen:
@@ -419,11 +417,9 @@ UrlBridge ist in Rust geschrieben (ab 1.90, MSVC-Toolchain) und hängt nur von d
 cargo build --release
 ```
 
-`scripts\New-Package.ps1` baut das Programm und stellt das Paket in `dist\UrlBridge-<Version>` zusammen; mit `-Zip` entstehen zusätzlich das Release-Archiv und seine `.sha256`-Datei.
-
 Die Icons in [`assets/icons`](assets/icons) (ICO und PNG in allen gängigen Größen) werden aus `icon.svg` mit [`render-icons.mjs`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/render-icons.mjs) erzeugt, das Node.js und Edge oder Chrome braucht: `node render-icons.mjs assets/icons`.
 
-Die Lizenzliste für Releases wird mit Python 3 erstellt (nur Standardbibliothek): `python scripts/third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. `python -m unittest discover -s scripts` testet das Skript.
+Die Lizenzliste für Releases wird mit [`third_party_licenses.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/third_party_licenses.py) erstellt, das Python 3 braucht (nur Standardbibliothek): `python third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. Das Skript und seine Tests werden von mehreren Projekten genutzt und, wie die [Workflow-Actions](https://github.com/TripleT3005/TripleT3005/tree/main/actions), die das Release-Archiv bauen und prüfen, in `TripleT3005/TripleT3005` gepflegt.
 
 Ein Release entsteht automatisch, sobald eine neue Version in `Cargo.toml` auf `main` landet. Jede Version braucht einen Abschnitt mit englischen und deutschen Notizen in [CHANGELOG.md](CHANGELOG.md), der zu den Release-Notizen wird. Der Release-Workflow prüft das Format des Changelogs und schlägt ohne diesen Abschnitt fehl, auch in seinem Probelauf in Pull Requests, die die Version oder den Changelog ändern.
 
@@ -434,4 +430,4 @@ Dependabot-Updates von Komponenten, die in UrlBridge eingebaut sind, werden nich
 ### Lizenz
 [MIT](LICENSE)
 
-Release-Pakete enthalten `THIRD-PARTY-LICENSES.txt` mit den Lizenzen aller Fremdkomponenten, die in UrlBridge eingebaut sind. Die CI schlägt fehl, wenn eine Abhängigkeit eine Lizenz verwendet, die nicht auf der Erlaubnisliste in [`scripts/third_party_licenses.py`](scripts/third_party_licenses.py) steht.
+Release-Pakete enthalten `THIRD-PARTY-LICENSES.txt` mit den Lizenzen aller Fremdkomponenten, die in UrlBridge eingebaut sind. Die CI schlägt fehl, wenn eine Abhängigkeit eine Lizenz verwendet, die nicht auf der Erlaubnisliste in [`third_party_licenses.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/third_party_licenses.py) steht.
