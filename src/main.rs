@@ -11,8 +11,6 @@ mod exit;
 mod fuzz;
 mod i18n;
 mod json;
-#[cfg(test)]
-mod language_list;
 mod launch;
 mod plan;
 mod security;

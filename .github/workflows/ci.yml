@@ -60,6 +60,20 @@ jobs:
           platforms: x86_64-pc-windows-msvc
           rust-std: "true"
 
+  languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check language files
+        uses: TripleT3005/TripleT3005/actions/languages@main
+        with:
+          name-column: Name
+          repository: ${{ github.server_url }}/${{ github.repository }}
+
   minimum-rust:
     runs-on: windows-latest
     timeout-minutes: 15

@@ -80,9 +80,6 @@ keys! {
 pub const LANGUAGE_FALLBACK: &str = "language.fallback";
 pub const LANGUAGE_DIRECTION: &str = "language.direction";
 
-#[cfg(test)]
-const OPTIONAL_KEYS: [&str; 2] = [LANGUAGE_FALLBACK, LANGUAGE_DIRECTION];
-
 // Translations
 pub struct Translations {
     code: String,
@@ -368,20 +365,10 @@ pub fn parse(content: &str) -> HashMap<String, String> {
 // Tests
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeSet;
-
     use super::*;
 
     fn codes(values: &[&str]) -> Vec<String> {
         values.iter().map(|&value| value.to_owned()).collect()
-    }
-
-    fn placeholders(text: &str) -> BTreeSet<String> {
-        text.split('{')
-            .skip(1)
-            .filter_map(|part| part.split_once('}'))
-            .map(|(name, _)| name.to_owned())
-            .collect()
     }
 
     fn bundled() -> PathBuf {
@@ -489,7 +476,7 @@ mod tests {
     }
 
     #[test]
-    fn bundled_languages_match_english() {
+    fn bundled_languages_have_every_text() {
         let english = parse(ENGLISH);
         for file in fs::read_dir(bundled()).unwrap().flatten() {
             let path = file.path();
@@ -497,21 +484,8 @@ mod tests {
             let name = path.display();
             assert!(
                 is_valid_code(path.file_stem().unwrap().to_str().unwrap()),
-                "{name} has an invalid name"
+                "{name} has a name the app does not load"
             );
-            for (key, text) in &texts {
-                if OPTIONAL_KEYS.contains(&key.as_str()) {
-                    continue;
-                }
-                let Some(original) = english.get(key) else {
-                    panic!("{name} contains the unknown text {key}");
-                };
-                assert_eq!(
-                    placeholders(text),
-                    placeholders(original),
-                    "{name}: {key} has other placeholders"
-                );
-            }
             for key in english.keys() {
                 assert!(texts.contains_key(key), "{name} is missing {key}");
             }
