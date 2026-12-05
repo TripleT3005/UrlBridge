@@ -14,6 +14,9 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Changed
 - The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
 
+#### Fixed
+- Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
+
 ### Deutsch
 
 #### Neu
@@ -21,6 +24,9 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Geändert
 - Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
+
+#### Behoben
+- Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
 
 ## [1.0.0] - 2026-11-24
 
