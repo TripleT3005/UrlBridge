@@ -13,6 +13,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Changed
 - The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
+- `--validate` also warns about Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` and other programs that can turn a value from a link into code.
 
 ### Deutsch
 
@@ -21,6 +22,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Geändert
 - Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
+- `--validate` warnt auch bei Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` und weiteren Programmen, bei denen aus einem Wert im Link Code werden kann.
 
 ## [1.0.0] - 2026-11-24
 
