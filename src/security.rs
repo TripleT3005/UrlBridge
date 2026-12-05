@@ -2,7 +2,9 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::ptr::{self, NonNull};
 
-use windows_sys::Win32::Foundation::{ERROR_SUCCESS, LocalFree};
+use windows_sys::Win32::Foundation::{
+    CloseHandle, ERROR_SUCCESS, GetLastError, INVALID_HANDLE_VALUE, LocalFree,
+};
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, GetNamedSecurityInfoW, SE_FILE_OBJECT,
 };
@@ -11,7 +13,10 @@ use windows_sys::Win32::Security::{
     OWNER_SECURITY_INFORMATION, PSID,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_DIRECTORY, GetDriveTypeW, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
+    CreateFileW, FILE_ATTRIBUTE_DIRECTORY, FILE_FLAG_BACKUP_SEMANTICS, FILE_NAME_NORMALIZED,
+    FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetDriveTypeW,
+    GetFileAttributesW, GetFinalPathNameByHandleW, INVALID_FILE_ATTRIBUTES, OPEN_EXISTING,
+    VOLUME_NAME_DOS,
 };
 use windows_sys::Win32::System::SystemInformation::{
     COMPUTER_NAME_FORMAT, ComputerNamePhysicalDnsFullyQualified, ComputerNamePhysicalDnsHostname,
@@ -90,8 +95,20 @@ impl Problem {
 }
 
 // Checks
+// Both the written path and the real one behind junctions and symbolic links are checked:
+// the folders of either could otherwise be swapped unnoticed.
 pub fn check_file(path: &str) -> Result<(), String> {
     check_exists(path)?;
+    check_path(path)?;
+    let resolved = final_path(path)?;
+    if !resolved.eq_ignore_ascii_case(path) {
+        check_path(&resolved)
+            .map_err(|problem| format!("{path} leads to {resolved}. {problem}"))?;
+    }
+    Ok(())
+}
+
+fn check_path(path: &str) -> Result<(), String> {
     let mut role = Role::File;
     for current in Path::new(path).ancestors() {
         let Some(current) = current.to_str().filter(|text| !text.is_empty()) else {
@@ -112,18 +129,22 @@ pub fn check_file(path: &str) -> Result<(), String> {
 }
 
 pub fn check_local_program(path: &str) -> Result<(), Problem> {
+    check_fixed_drive(path)?;
+    check_present(path)?;
+    let resolved = final_path(path).map_err(Problem::Unsafe)?;
+    check_fixed_drive(&resolved)?;
+    check_file(path).map_err(Problem::Unsafe)
+}
+
+fn check_fixed_drive(path: &str) -> Result<(), Problem> {
     let root: String = path.chars().take(3).collect();
     match unsafe { GetDriveTypeW(to_wide(&root).as_ptr()) } {
-        DRIVE_FIXED => {}
-        DRIVE_NO_ROOT_DIR => return Err(Problem::Missing(path.to_owned())),
-        _ => {
-            return Err(Problem::Unsafe(format!(
-                "{root} is not a local fixed drive. Use a UNC path (\\\\server\\share\\...) for programs on the network."
-            )));
-        }
+        DRIVE_FIXED => Ok(()),
+        DRIVE_NO_ROOT_DIR => Err(Problem::Missing(path.to_owned())),
+        _ => Err(Problem::Unsafe(format!(
+            "{root} is not a local fixed drive. Use a UNC path (\\\\server\\share\\...) for programs on the network."
+        ))),
     }
-    check_present(path)?;
-    check_file(path).map_err(Problem::Unsafe)
 }
 
 pub fn check_network_program(path: &str) -> Result<(), Problem> {
@@ -264,6 +285,61 @@ fn is_trusted(sid: &str) -> bool {
 }
 
 // Windows
+fn final_path(path: &str) -> Result<String, String> {
+    let handle = unsafe {
+        CreateFileW(
+            to_wide(path).as_ptr(),
+            FILE_READ_ATTRIBUTES,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            ptr::null_mut(),
+        )
+    };
+    if handle == INVALID_HANDLE_VALUE {
+        let code = unsafe { GetLastError() };
+        return Err(format!(
+            "The real location of {path} cannot be determined (error {code})."
+        ));
+    }
+    let mut buffer = vec![0u16; 512];
+    let read = loop {
+        let capacity = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+        let length = unsafe {
+            GetFinalPathNameByHandleW(
+                handle,
+                buffer.as_mut_ptr(),
+                capacity,
+                FILE_NAME_NORMALIZED | VOLUME_NAME_DOS,
+            )
+        };
+        let length = usize::try_from(length).unwrap_or(usize::MAX);
+        if length == 0 {
+            break Err(unsafe { GetLastError() });
+        }
+        if length < buffer.len() {
+            break Ok(String::from_utf16_lossy(&buffer[..length]));
+        }
+        buffer.resize(length, 0);
+    };
+    unsafe {
+        CloseHandle(handle);
+    }
+    let resolved = read.map_err(|code| {
+        format!("The real location of {path} cannot be determined (error {code}).")
+    })?;
+    if let Some(share) = resolved.strip_prefix(r"\\?\UNC\") {
+        return Err(format!(
+            "{path} leads to the network share \\\\{share}. Use the UNC path instead."
+        ));
+    }
+    resolved
+        .strip_prefix(r"\\?\")
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{path} leads to {resolved}, which is not on a drive."))
+}
+
 fn computer_name(format: COMPUTER_NAME_FORMAT) -> Option<String> {
     let mut length = 0;
     unsafe { GetComputerNameExW(format, ptr::null_mut(), &raw mut length) };
@@ -527,6 +603,39 @@ mod tests {
             check_network_program(r"\\urlbridge-missing.invalid\share\tool.exe"),
             Err(Problem::Missing(_))
         ));
+    }
+
+    #[test]
+    fn checks_the_real_path_behind_junctions() {
+        let junction =
+            std::env::temp_dir().join(format!("urlbridge-junction-{}", std::process::id()));
+        let created = std::process::Command::new("cmd.exe")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(&junction)
+            .arg(r"C:\Windows\System32")
+            .output()
+            .unwrap();
+        assert!(created.status.success(), "{created:?}");
+        let program = junction.join("whoami.exe");
+        let program = program.to_str().unwrap();
+        let resolved = final_path(program);
+        let checked = check_file(program);
+        let local = check_local_program(program);
+        std::fs::remove_dir(&junction).unwrap();
+
+        assert!(
+            resolved
+                .as_deref()
+                .is_ok_and(|path| path.eq_ignore_ascii_case(r"C:\Windows\System32\whoami.exe")),
+            "{resolved:?}"
+        );
+        assert!(checked.is_err());
+        assert!(matches!(local, Err(Problem::Unsafe(_))));
+        assert_eq!(
+            final_path(r"C:\Windows\System32\mstsc.exe").as_deref(),
+            Ok(r"C:\Windows\System32\mstsc.exe")
+        );
+        assert!(final_path(r"C:\Windows\System32\urlbridge-missing.exe").is_err());
     }
 
     #[test]
