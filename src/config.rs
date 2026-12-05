@@ -118,11 +118,7 @@ pub fn parse(input: &[u8]) -> Result<Config, Vec<String>> {
 }
 
 fn parse_language(root: &Value, errors: &mut Vec<String>) -> Option<String> {
-    let Value::Object(members) = root else {
-        return None;
-    };
-    let (_, value) = members.iter().find(|(key, _)| key == "language")?;
-    match value {
+    match root.member("language")? {
         Value::String(code) if i18n::is_valid_code(code) => Some(code.clone()),
         _ => {
             errors.push(
@@ -332,16 +328,8 @@ fn parse_parameters(fields: &Fields, errors: &mut Vec<String>) -> Option<Vec<Par
 }
 
 fn parse_parameter(value: &Value, context: &str, errors: &mut Vec<String>) -> Option<Parameter> {
-    let type_name = match value {
-        Value::Object(members) => {
-            members
-                .iter()
-                .find(|(key, _)| key == "type")
-                .and_then(|(_, value)| match value {
-                    Value::String(text) => Some(text.as_str()),
-                    _ => None,
-                })
-        }
+    let type_name = match value.member("type") {
+        Some(Value::String(text)) => Some(text.as_str()),
         _ => None,
     };
     let allowed: &[&str] = match type_name {
@@ -523,7 +511,7 @@ fn parse_template(text: &str, parameters: &[Parameter]) -> Result<Vec<Segment>, 
 // Fields
 struct Fields<'a> {
     context: &'a str,
-    members: &'a [(String, Value)],
+    object: &'a Value,
 }
 
 impl<'a> Fields<'a> {
@@ -545,7 +533,10 @@ impl<'a> Fields<'a> {
                 errors.push(format!("{context}: unknown field \"{key}\"."));
             }
         }
-        Some(Self { context, members })
+        Some(Self {
+            context,
+            object: value,
+        })
     }
 
     fn path(&self, name: &str) -> String {
@@ -553,11 +544,7 @@ impl<'a> Fields<'a> {
     }
 
     fn get(&self, name: &str, errors: &mut Vec<String>) -> Option<&'a Value> {
-        let value = self
-            .members
-            .iter()
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value);
+        let value = self.object.member(name);
         if value.is_none() {
             errors.push(format!("{}: missing field \"{name}\".", self.context));
         }

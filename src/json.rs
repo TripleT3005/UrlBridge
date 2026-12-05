@@ -26,6 +26,16 @@ impl Value {
             Self::Object(_) => "an object",
         }
     }
+
+    pub fn member(&self, key: &str) -> Option<&Self> {
+        match self {
+            Self::Object(members) => members
+                .iter()
+                .find(|(name, _)| name == key)
+                .map(|(_, value)| value),
+            _ => None,
+        }
+    }
 }
 
 // Error
@@ -369,6 +379,14 @@ mod tests {
             Ok(text("a\"\\/\u{8}\u{c}\n\r\tä😀"))
         );
         assert_eq!(parse("\"Grüße\"".as_bytes()), Ok(text("Grüße")));
+    }
+
+    #[test]
+    fn finds_members_of_objects() {
+        let value = parse(br#"{"a":1,"b":"x"}"#).unwrap();
+        assert_eq!(value.member("b"), Some(&text("x")));
+        assert_eq!(value.member("c"), None);
+        assert_eq!(parse(br#"["a"]"#).unwrap().member("a"), None);
     }
 
     #[test]

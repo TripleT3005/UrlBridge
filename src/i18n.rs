@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, File};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::ptr;
 
@@ -342,11 +343,17 @@ fn preferred_ui_languages() -> Vec<String> {
 
 // Files
 fn read_file(path: &Path) -> Option<String> {
-    let metadata = fs::metadata(path).ok()?;
-    if !metadata.is_file() || metadata.len() > MAX_FILE_SIZE {
+    let file = File::open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
         return None;
     }
-    fs::read_to_string(path).ok()
+    let mut content = String::new();
+    file.take(MAX_FILE_SIZE + 1)
+        .read_to_string(&mut content)
+        .ok()?;
+    u64::try_from(content.len())
+        .is_ok_and(|size| size <= MAX_FILE_SIZE)
+        .then_some(content)
 }
 
 pub fn parse(content: &str) -> HashMap<String, String> {
