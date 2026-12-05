@@ -14,6 +14,10 @@ use crate::wide::to_wide;
 const SOURCE: &str = "UrlBridge";
 const MAX_TEXT_LENGTH: usize = 512;
 const TOKEN_USER_BUFFER: usize = 256;
+const PERCENT: char = '%';
+// The Event Viewer treats %n in a logged string as a placeholder (see ReportEventW), so a
+// percent-encoded link would change its own entry. The full-width sign is not expanded.
+const FULLWIDTH_PERCENT: &str = "\u{FF05}";
 
 // Events
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +45,7 @@ pub fn write(event: Event, message: &str) {
     if log.is_null() {
         return;
     }
-    let text = to_wide(message);
+    let text = to_wide(&escape_insertions(message));
     let strings = [text.as_ptr()];
     let mut buffer = [0_u64; TOKEN_USER_BUFFER / 8];
     let user = current_user(&mut buffer);
@@ -79,6 +83,10 @@ pub fn sanitize(text: &str) -> String {
     clean
 }
 
+fn escape_insertions(message: &str) -> String {
+    message.replace(PERCENT, FULLWIDTH_PERCENT)
+}
+
 // User
 fn current_user(buffer: &mut [u64; TOKEN_USER_BUFFER / 8]) -> *mut core::ffi::c_void {
     let mut token: HANDLE = ptr::null_mut();
@@ -114,6 +122,15 @@ mod tests {
         assert_eq!(sanitize("a://pc 1"), "a://pc 1");
         assert_eq!(sanitize("a\r\nb\tc\0d"), "a??b?c?d");
         assert_eq!(sanitize("ä\u{202e}"), "??");
+    }
+
+    #[test]
+    fn escapes_insertion_placeholders() {
+        assert_eq!(
+            escape_insertions("URL: a://x%201/%%5\nArguments: 100%"),
+            "URL: a://x\u{FF05}201/\u{FF05}\u{FF05}5\nArguments: 100\u{FF05}"
+        );
+        assert_eq!(escape_insertions("a://pc0042"), "a://pc0042");
     }
 
     #[test]

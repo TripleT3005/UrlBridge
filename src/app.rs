@@ -1,5 +1,6 @@
 use std::env;
-use std::fs;
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
 use crate::config::{self, Config, Location, Protocol};
@@ -18,15 +19,32 @@ const CONFIG_FILE: &str = "UrlBridge.json";
 const INTERPRETERS: &[&str] = &[
     "bash.exe",
     "cmd.exe",
+    "cmstp.exe",
     "conhost.exe",
     "cscript.exe",
+    "explorer.exe",
+    "forfiles.exe",
+    "hh.exe",
+    "installutil.exe",
+    "java.exe",
+    "javaw.exe",
+    "mmc.exe",
+    "msbuild.exe",
     "msiexec.exe",
     "mshta.exe",
+    "node.exe",
+    "perl.exe",
     "powershell.exe",
     "powershell_ise.exe",
     "pwsh.exe",
+    "py.exe",
+    "pyw.exe",
+    "python.exe",
+    "pythonw.exe",
     "regsvr32.exe",
+    "ruby.exe",
     "rundll32.exe",
+    "wmic.exe",
     "wscript.exe",
     "wsl.exe",
     "wt.exe",
@@ -80,13 +98,15 @@ fn load_from(executable: &str, config_path: &str) -> Result<Loaded, Vec<String>>
 }
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
-    let too_large = fs::metadata(path).is_ok_and(|metadata| {
-        usize::try_from(metadata.len()).is_ok_and(|size| size > json::MAX_SIZE)
-    });
-    if too_large {
+    let limit = u64::try_from(json::MAX_SIZE).map_or(u64::MAX, |size| size + 1);
+    let mut content = Vec::new();
+    File::open(path)
+        .and_then(|file| file.take(limit).read_to_end(&mut content))
+        .map_err(|error| format!("{path} cannot be read: {error}."))?;
+    if content.len() > json::MAX_SIZE {
         return Err(format!("{path} is larger than 64 KiB."));
     }
-    fs::read(path).map_err(|error| format!("{path} cannot be read: {error}."))
+    Ok(content)
 }
 
 fn check_program(
@@ -104,19 +124,22 @@ fn check_program(
         }
         Err(Problem::Unsafe(problem)) => errors.push(format!("{scheme}: {problem}")),
     }
-    let is_interpreter = Path::new(path)
+    if is_interpreter(path) {
+        warnings.push(format!(
+            "{scheme}: {path} is an interpreter. Values from a link can become code there."
+        ));
+    }
+}
+
+fn is_interpreter(path: &str) -> bool {
+    Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| {
             INTERPRETERS
                 .iter()
                 .any(|interpreter| name.eq_ignore_ascii_case(interpreter))
-        });
-    if is_interpreter {
-        warnings.push(format!(
-            "{scheme}: {path} is an interpreter. Values from a link can become code there."
-        ));
-    }
+        })
 }
 
 fn check_program_file(protocol: &Protocol) -> Result<(), Problem> {
@@ -293,8 +316,8 @@ pub fn open(url: &str) -> Exit {
             Exit::Success
         }
         Err(code) => {
-            let code = [("code", code.to_string())];
-            let values = [(code[0].0, code[0].1.as_str())];
+            let code = code.to_string();
+            let values = [("code", code.as_str())];
             launch_failed(
                 &details,
                 &english.format(i18n::MESSAGE_LAUNCH_WINDOWS_ERROR, &values),
@@ -340,6 +363,8 @@ fn print_warnings(warnings: &[String], texts: &Translations) {
 // Tests
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     #[test]
@@ -353,6 +378,39 @@ mod tests {
         let result = load_from(executable.to_str().unwrap(), config.to_str().unwrap());
         fs::remove_dir_all(&directory).unwrap();
         assert_eq!(result.err().map(|errors| errors.len()), Some(2));
+    }
+
+    #[test]
+    fn limits_the_size_of_the_configuration() {
+        let directory = env::temp_dir().join(format!("urlbridge-read-{}", std::process::id()));
+        fs::create_dir_all(&directory).unwrap();
+        let fits = directory.join("fits.json");
+        let too_large = directory.join("too-large.json");
+        fs::write(&fits, vec![b' '; json::MAX_SIZE]).unwrap();
+        fs::write(&too_large, vec![b' '; json::MAX_SIZE + 1]).unwrap();
+        let fits = read(fits.to_str().unwrap());
+        let too_large = read(too_large.to_str().unwrap());
+        let missing = read(directory.join("missing.json").to_str().unwrap());
+        fs::remove_dir_all(&directory).unwrap();
+        assert_eq!(fits.map(|content| content.len()), Ok(json::MAX_SIZE));
+        assert!(too_large.unwrap_err().ends_with("is larger than 64 KiB."));
+        assert!(missing.unwrap_err().contains("cannot be read"));
+    }
+
+    #[test]
+    fn recognizes_interpreters() {
+        for path in [
+            r"C:\Windows\System32\cmd.exe",
+            r"C:\Python313\PYTHON.EXE",
+            r"C:\Program Files\nodejs\node.exe",
+            r"C:\Windows\explorer.exe",
+            r"\\server\share\javaw.exe",
+        ] {
+            assert!(is_interpreter(path), "{path}");
+        }
+        for path in [r"C:\Windows\System32\mstsc.exe", r"C:\Tools\cmd.exe.exe"] {
+            assert!(!is_interpreter(path), "{path}");
+        }
     }
 
     #[test]

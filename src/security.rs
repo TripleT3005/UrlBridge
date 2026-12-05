@@ -252,7 +252,7 @@ fn sid_text(sid: PSID) -> Result<String, u32> {
     if unsafe { ConvertSidToStringSidW(sid, &raw mut text) } == 0 || text.is_null() {
         return Err(INVALID_SID);
     }
-    let result = from_wide_pointer(text);
+    let result = unsafe { from_wide_pointer(text) };
     unsafe {
         LocalFree(text.cast());
     }
