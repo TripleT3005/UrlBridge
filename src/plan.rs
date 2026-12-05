@@ -96,6 +96,13 @@ impl<'a> Plan<'a> {
 }
 
 // Quoting
+/// Quotes an argument by the rules of `CommandLineToArgvW` and the Microsoft C runtime.
+///
+/// Programs with their own command line parser (cmd, PowerShell, Java, Cygwin, ...) may
+/// split the text differently, so the guarantee does not rest on this quoting alone: values
+/// from a link pass `value::is_safe` and consist only of `A-Z a-z 0-9 - _ .`, never start
+/// with `-` and therefore never need quoting. Every quote, space, backslash or other
+/// character with a meaning to a parser comes from the administrator's configuration.
 pub fn quote(argument: &str) -> String {
     if !argument.is_empty() && !argument.contains([' ', '\t', '\n', '\u{b}', '"']) {
         return argument.to_owned();
@@ -123,6 +130,7 @@ pub fn quote(argument: &str) -> String {
 mod tests {
     use super::*;
     use crate::config;
+    use crate::value;
 
     const CONFIG: &str = r#"{"protocols":[
         {"scheme":"bridge-rdp","name":"Remote Desktop","program":"C:\\Windows\\System32\\mstsc.exe",
@@ -277,5 +285,19 @@ mod tests {
         assert_eq!(quote(r"a b\"), r#""a b\\""#);
         assert_eq!(quote(r"a\\b c"), r#""a\\b c""#);
         assert_eq!(quote(r"a\b"), r"a\b");
+    }
+
+    #[test]
+    fn link_values_never_need_quoting() {
+        let allowed: Vec<char> = (0..=u32::from(char::MAX))
+            .filter_map(char::from_u32)
+            .filter(|character| value::is_safe(&format!("a{character}")))
+            .collect();
+        assert!(allowed.iter().all(|character| {
+            character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.')
+        }));
+        assert_eq!(allowed.len(), 26 + 26 + 10 + 3);
+        let value: String = allowed.iter().collect();
+        assert_eq!(quote(&value), value);
     }
 }
