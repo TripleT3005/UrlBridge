@@ -6,7 +6,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 ## [Unreleased]
 
-## [1.0.0] – 2026-11-24
+## [1.0.0] - 2026-11-24
 
 ### English
 
@@ -24,7 +24,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Geändert
 - Erste stabile Version: Konfigurationsformat, Kommandozeile und Exit-Codes gelten jetzt als stabil.
 
-## [0.2.1] – 2026-11-16
+## [0.2.1] - 2026-11-16
 
 ### English
 
@@ -36,7 +36,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Sicherheit
 - Beim Lesen der Rechte einer Datei werden die von Windows gelieferten Daten jetzt direkt bei jedem Zugriff geprüft. Das behebt drei Meldungen der Codeanalyse; ein Weg, sie auszunutzen, ist nicht bekannt, und das Verhalten ist unverändert.
 
-## [0.2.0] – 2026-11-15
+## [0.2.0] - 2026-11-15
 
 ### English
 
@@ -60,7 +60,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - `Install.ps1` installiert auch den Ordner `lang`.
 - `--validate` zeigt die verwendete Sprache und warnt vor Sprachdateien, die Standardbenutzer verändern können; solche Dateien werden ignoriert.
 
-## [0.1.0] – 2026-11-15
+## [0.1.0] - 2026-11-15
 
 ### English
 

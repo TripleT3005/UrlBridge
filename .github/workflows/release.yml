@@ -6,8 +6,10 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
-      - scripts/dependency_updates.py
       - scripts/New-Package.ps1
+      - CHANGELOG.md
+      - Cargo.toml
+      - Cargo.lock
   workflow_dispatch:
 
 permissions:
@@ -20,55 +22,33 @@ concurrency:
 jobs:
   version:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
-      exists: ${{ steps.check.outputs.exists }}
+      exists: ${{ steps.version.outputs.exists }}
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           fetch-depth: 0
 
-      - name: Read version
+      - name: Read version and check changelog
         id: version
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          if [ -z "$version" ]; then
-            echo "::error::Cargo.toml has no package version"
-            exit 1
-          fi
-          if ! grep -q "^## \[$version\]" CHANGELOG.md; then
-            echo "::error::CHANGELOG.md has no section for version $version"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+        uses: TripleT3005/TripleT3005/actions/release-version@main
+        with:
+          changelog-format: "true"
 
-      - name: Check for existing release
-        id: check
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          exists=false
-          if gh release view "${{ steps.version.outputs.tag }}" --repo "${{ github.repository }}" > /dev/null 2>&1; then
-            exists=true
-          fi
-          if [ "$exists" = false ] && awk '/^## \[Unreleased\]/ { found = 1; next } /^## \[/ { found = 0 } found && NF' CHANGELOG.md | grep -q .; then
-            echo "::error::CHANGELOG.md still has entries under [Unreleased]; move them into the section for ${{ steps.version.outputs.version }}"
-            exit 1
-          fi
-          echo "exists=$exists" >> "$GITHUB_OUTPUT"
+      - name: Install Rust
+        if: steps.version.outputs.exists == 'false'
+        run: rustup toolchain install stable --profile minimal && rustup default stable
 
       - name: Check dependency updates in changelog
-        if: steps.check.outputs.exists == 'false'
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: |
-          rustup toolchain install stable --profile minimal && rustup default stable
-          if ! python3 scripts/dependency_updates.py --check "$VERSION" --platform x86_64-pc-windows-msvc; then
-            echo "::error::CHANGELOG.md does not mention every Dependabot update since the last release; add them to the section for $VERSION"
-            exit 1
-          fi
+        if: steps.version.outputs.exists == 'false'
+        uses: TripleT3005/TripleT3005/actions/dependency-updates@main
+        with:
+          version: ${{ steps.version.outputs.version }}
+          platforms: x86_64-pc-windows-msvc
 
   build:
     needs: version

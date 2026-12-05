@@ -5,6 +5,8 @@ edition = "2024"
 rust-version = "1.90"
 description = "Opens configured programs from custom URL protocols with strictly validated parameters"
 license = "MIT"
+repository = "https://github.com/TripleT3005/UrlBridge"
+homepage = "https://ckass.de/urlbridge/"
 publish = false
 
 [[bin]]
