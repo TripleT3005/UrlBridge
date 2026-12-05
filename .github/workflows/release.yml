@@ -6,6 +6,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - install/**
+      - config/**
+      - lang/**
       - build.rs
       - .cargo/config.toml
       - assets/icons/**
