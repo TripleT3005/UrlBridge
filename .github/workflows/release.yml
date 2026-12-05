@@ -6,14 +6,14 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
-      - scripts/New-Package.ps1
+      - build.rs
+      - assets/icons/**
       - CHANGELOG.md
       - Cargo.toml
       - Cargo.lock
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
@@ -23,6 +23,8 @@ jobs:
   version:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
@@ -54,43 +56,85 @@ jobs:
     needs: version
     if: needs.version.outputs.exists == 'false' || github.event_name == 'pull_request'
     runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal && rustup default stable
 
-      - name: Collect third-party licenses
-        run: python scripts/third_party_licenses.py --title UrlBridge --platform x86_64-pc-windows-msvc --rust-std --output THIRD-PARTY-LICENSES.txt
+      - name: Build
+        run: cargo build --release --locked
 
-      - name: Package
-        shell: powershell
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
+      - name: Check version information
+        shell: pwsh
         run: |
-          .\scripts\New-Package.ps1 -Zip
-          if (-not (Test-Path "dist\UrlBridge-$env:VERSION-windows-x64.zip")) {
-            Write-Host "::error::The package version does not match Cargo.toml ($env:VERSION)"
+          $version = (Get-Item -LiteralPath target\release\UrlBridge.exe).VersionInfo.ProductVersion
+          if ($version -ne $env:VERSION) {
+            Write-Output "::error::UrlBridge.exe has the version $version, but Cargo.toml has $env:VERSION"
             exit 1
           }
+
+      - name: Collect third-party licenses
+        uses: TripleT3005/TripleT3005/actions/third-party-licenses@main
+        with:
+          title: UrlBridge
+          platforms: x86_64-pc-windows-msvc
+          rust-std: "true"
+          output: THIRD-PARTY-LICENSES.txt
+
+      - name: Package
+        uses: TripleT3005/TripleT3005/actions/archive@main
+        with:
+          name: UrlBridge-${{ env.VERSION }}-windows-x64
+          files: |
+            target/release/UrlBridge.exe
+            install/Install.ps1
+            install/Uninstall.ps1
+            config/UrlBridge.example.json
+            lang/*.lang=lang/
+            README.md
+            LICENSE=LICENSE.txt
+            THIRD-PARTY-LICENSES.txt
+          required: |
+            UrlBridge.exe
+            Install.ps1
+            Uninstall.ps1
+            UrlBridge.example.json
+            lang/en.lang
+            lang/de.lang
+            README.md
+            LICENSE.txt
+            THIRD-PARTY-LICENSES.txt
 
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x64
-          path: |
-            dist/*.zip
-            dist/*.sha256
+          path: dist/*.zip
           if-no-files-found: error
 
   release:
     needs: [version, build]
-    if: github.event_name != 'pull_request' && needs.version.outputs.exists == 'false'
+    if: needs.version.outputs.exists == 'false' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           sparse-checkout: CHANGELOG.md
           sparse-checkout-cone-mode: false
 
@@ -99,67 +143,26 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VT_API_KEY: ${{ secrets.VT_API_KEY }}
-          TAG: ${{ needs.version.outputs.tag }}
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          awk -v heading="## [$VERSION]" '
-            index($0, heading) == 1 { found = 1; next }
-            found && /^## \[/ { exit }
-            found { print }
-          ' CHANGELOG.md | sed '/./,$!d' > "$RUNNER_TEMP/changelog.md"
-          if [ ! -s "$RUNNER_TEMP/changelog.md" ]; then
-            echo "::error::CHANGELOG.md has no text for version $VERSION"
-            exit 1
-          fi
-
-          cd dist
-          prerelease=""
-          case "$VERSION" in 0.*|*-*) prerelease="--prerelease" ;; esac
-
-          gh release create "$TAG" ./* \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "$TAG" \
-            --notes-file "$RUNNER_TEMP/changelog.md" \
-            $prerelease
-
-          if [ -z "$VT_API_KEY" ]; then
-            echo "::warning::The repository secret VT_API_KEY is not set, so the release has no VirusTotal scan"
-            exit 0
-          fi
-
-          {
-            gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body
-            echo
-            echo "---"
-            echo
-            echo "### VirusTotal Scan Report"
-            echo "Scanned on: $(date -u +%Y-%m-%d)"
-            echo
-            for archive in *.zip; do
-              [ -e "$archive" ] || continue
-              curl --fail --silent --show-error \
-                --header "x-apikey: $VT_API_KEY" \
-                --form "file=@$archive" \
-                https://www.virustotal.com/api/v3/files > /dev/null
-              hash=$(cut -d ' ' -f 1 "$archive.sha256")
-              echo "- **$archive:** [Scan Report](https://www.virustotal.com/gui/file/$hash)"
-            done
-          } > notes.md
-
-          gh release edit "$TAG" --repo "${{ github.repository }}" --notes-file notes.md
+      - name: Publish release
+        uses: TripleT3005/TripleT3005/actions/publish-release@main
+        with:
+          version: ${{ needs.version.outputs.version }}
+          tag: ${{ needs.version.outputs.tag }}
+          title: UrlBridge ${{ needs.version.outputs.version }}
+          files: dist/*.zip
+          vt-api-key: ${{ secrets.VT_API_KEY }}
+          dry-run: ${{ github.event_name == 'pull_request' }}
 
   discord:
     needs: [version, release]
+    if: ${{ github.event_name != 'pull_request' && !cancelled() && needs.release.result == 'success' }}
+    permissions:
+      contents: read
     uses: TripleT3005/TripleT3005/.github/workflows/discord-release.yml@main
     with:
       title: UrlBridge ${{ needs.version.outputs.version }}
       version: ${{ needs.version.outputs.version }}
-      tag: v${{ needs.version.outputs.version }}
+      tag: ${{ needs.version.outputs.tag }}
       changelog: CHANGELOG.md
       page: urlbridge
     secrets:

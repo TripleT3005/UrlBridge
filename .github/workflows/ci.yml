@@ -15,8 +15,11 @@ concurrency:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
@@ -37,7 +40,7 @@ jobs:
         shell: powershell
         run: |
           $failed = $false
-          foreach ($file in Get-ChildItem install, scripts -Filter *.ps1) {
+          foreach ($file in Get-ChildItem install -Filter *.ps1) {
             $errors = $null
             [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$errors)
             foreach ($problem in $errors) {
@@ -51,8 +54,8 @@ jobs:
           }
           if ($failed) { exit 1 }
 
-      - name: Test license script
-        run: python -m unittest discover -s scripts
-
       - name: Check third-party licenses
-        run: python scripts/third_party_licenses.py --platform x86_64-pc-windows-msvc --rust-std
+        uses: TripleT3005/TripleT3005/actions/third-party-licenses@main
+        with:
+          platforms: x86_64-pc-windows-msvc
+          rust-std: "true"

@@ -6,6 +6,22 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 ## [Unreleased]
 
+### English
+
+#### Added
+- The release ZIP comes with a build provenance attestation, verifiable with `gh attestation verify`.
+
+#### Changed
+- The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
+
+### Deutsch
+
+#### Neu
+- Die Release-ZIP hat einen Herkunftsnachweis, prüfbar mit `gh attestation verify`.
+
+#### Geändert
+- Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
+
 ## [1.0.0] - 2026-11-24
 
 ### English
