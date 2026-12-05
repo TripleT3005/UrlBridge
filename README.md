@@ -179,6 +179,7 @@ On every call and during `--validate`, for the configuration, UrlBridge itself a
 - The owner must be one of these as well. Inherit-only entries such as `CREATOR OWNER` are ignored.
 - Permissions that cannot be read count as a failure.
 - Programs on network shares (UNC paths) are not checked. Write access there is managed on the file server, often with time-based or just-in-time permissions that UrlBridge cannot evaluate; protecting the share is the file server administrator's responsibility.
+- Shares on this computer itself (`\\localhost\…`, `\\127.0.0.1\…`, its own computer name) are rejected, because they would skip the check above; use the local path instead.
 
 #### Event log
 Source `UrlBridge` in the *Application* log, with the Windows user of the call. There is no log file. A `%` in the entry is written as the full-width `％`, because the Event Viewer would treat sequences such as `%20` from a percent-encoded link as placeholders and change the text.
@@ -393,6 +394,7 @@ Bei jedem Aufruf und bei `--validate`, für die Konfiguration, UrlBridge selbst 
 - Auch der Besitzer muss einer von diesen sein. Nur vererbende Einträge wie `CREATOR OWNER` werden ignoriert.
 - Lassen sich die Rechte nicht lesen, gilt das als Fehler.
 - Programme auf Netzwerkfreigaben (UNC-Pfade) werden nicht geprüft. Schreibrechte werden dort auf dem Dateiserver verwaltet, oft zeitlich begrenzt oder erst bei Bedarf vergeben, was UrlBridge nicht bewerten kann; für den Schutz der Freigabe ist der Administrator des Dateiservers verantwortlich.
+- Freigaben auf dem eigenen Rechner (`\\localhost\…`, `\\127.0.0.1\…`, der eigene Rechnername) werden abgelehnt, weil sie die Prüfung oben umgehen würden; stattdessen den lokalen Pfad verwenden.
 
 #### Ereignisprotokoll
 Quelle `UrlBridge` im Protokoll *Anwendung*, mit dem Windows-Benutzer des Aufrufs. Eine Logdatei gibt es nicht. Ein `%` steht im Eintrag als breites `％`, weil die Ereignisanzeige Folgen wie `%20` aus einem prozentkodierten Link sonst als Platzhalter behandeln und den Text verändern würde.
