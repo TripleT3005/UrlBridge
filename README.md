@@ -209,9 +209,9 @@ The icons in [`assets/icons`](assets/icons) (ICO and PNG in all common sizes) ar
 
 The license list for releases is created with Python 3 (standard library only): `python scripts/third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. `python -m unittest discover -s scripts` tests the script.
 
-A release is created automatically when a new version in `Cargo.toml` reaches `main`. Each version needs a section with English and German notes in [CHANGELOG.md](CHANGELOG.md), which becomes the release notes; tests and pipeline fail without it.
+A release is created automatically when a new version in `Cargo.toml` reaches `main`. Each version needs a section with English and German notes in [CHANGELOG.md](CHANGELOG.md), which becomes the release notes. The release workflow checks the format of the changelog and fails without this section, also in its dry run in pull requests that change the version or the changelog.
 
-Dependabot updates of components built into UrlBridge are not entered in the changelog one by one, but collected in the section of the next version, in English and German, e.g. `Updated third-party components: windows-sys 0.61.3.` `python scripts/dependency_updates.py` lists them since the last release and suggests the entry. The release pipeline fails if one of them is missing from the section of the new version.
+Dependabot updates of components built into UrlBridge are not entered in the changelog one by one, but collected in the section of the next version, in English and German, e.g. `Updated third-party components: windows-sys 0.61.3.` [`dependency_updates.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/dependency_updates.py) from `TripleT3005/TripleT3005` lists them since the last release and suggests the entry: `python dependency_updates.py`. The release pipeline fails if one of them is missing from the section of the new version.
 
 <!-- /web:skip -->
 
@@ -425,9 +425,9 @@ Die Icons in [`assets/icons`](assets/icons) (ICO und PNG in allen gängigen Grö
 
 Die Lizenzliste für Releases wird mit Python 3 erstellt (nur Standardbibliothek): `python scripts/third_party_licenses.py --rust-std --output THIRD-PARTY-LICENSES.txt`. `python -m unittest discover -s scripts` testet das Skript.
 
-Ein Release entsteht automatisch, sobald eine neue Version in `Cargo.toml` auf `main` landet. Jede Version braucht einen Abschnitt mit englischen und deutschen Notizen in [CHANGELOG.md](CHANGELOG.md), der zu den Release-Notizen wird; ohne ihn schlagen Tests und Pipeline fehl.
+Ein Release entsteht automatisch, sobald eine neue Version in `Cargo.toml` auf `main` landet. Jede Version braucht einen Abschnitt mit englischen und deutschen Notizen in [CHANGELOG.md](CHANGELOG.md), der zu den Release-Notizen wird. Der Release-Workflow prüft das Format des Changelogs und schlägt ohne diesen Abschnitt fehl, auch in seinem Probelauf in Pull Requests, die die Version oder den Changelog ändern.
 
-Dependabot-Updates von Komponenten, die in UrlBridge eingebaut sind, werden nicht einzeln ins Changelog eingetragen, sondern im Abschnitt der nächsten Version gesammelt, auf Englisch und Deutsch, z. B. `Fremdkomponenten aktualisiert: windows-sys 0.61.3.` `python scripts/dependency_updates.py` listet sie seit dem letzten Release auf und schlägt den Eintrag vor. Die Release-Pipeline schlägt fehl, wenn einer davon im Abschnitt der neuen Version fehlt.
+Dependabot-Updates von Komponenten, die in UrlBridge eingebaut sind, werden nicht einzeln ins Changelog eingetragen, sondern im Abschnitt der nächsten Version gesammelt, auf Englisch und Deutsch, z. B. `Fremdkomponenten aktualisiert: windows-sys 0.61.3.` [`dependency_updates.py`](https://github.com/TripleT3005/TripleT3005/blob/main/scripts/dependency_updates.py) aus `TripleT3005/TripleT3005` listet sie seit dem letzten Release auf und schlägt den Eintrag vor: `python dependency_updates.py`. Die Release-Pipeline schlägt fehl, wenn einer davon im Abschnitt der neuen Version fehlt.
 
 <!-- /web:skip -->
 

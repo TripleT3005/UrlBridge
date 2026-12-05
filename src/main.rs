@@ -1,8 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 
 mod app;
-#[cfg(test)]
-mod changelog;
 mod cli;
 mod config;
 mod console;
