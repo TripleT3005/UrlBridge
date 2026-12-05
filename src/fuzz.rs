@@ -105,7 +105,7 @@ fn split(command_line: &str) -> Vec<String> {
     let arguments = unsafe { CommandLineToArgvW(wide.as_ptr(), &raw mut count) };
     assert!(!arguments.is_null());
     let result = (0..usize::try_from(count).unwrap())
-        .map(|index| from_wide_pointer(unsafe { *arguments.add(index) }))
+        .map(|index| unsafe { from_wide_pointer(*arguments.add(index)) })
         .collect();
     unsafe {
         LocalFree(arguments.cast());
