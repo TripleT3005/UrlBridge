@@ -60,6 +60,70 @@ jobs:
           platforms: x86_64-pc-windows-msvc
           rust-std: "true"
 
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+
+      - name: Build
+        run: cargo build --release --locked
+
+      # The runner is a disposable machine with administrator rights, so the installer can run for real.
+      - name: Test the installer
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:ProgramFiles 'UrlBridge'
+
+          function New-Package([string]$Name) {
+            $package = Join-Path $env:RUNNER_TEMP $Name
+            New-Item -ItemType Directory -Path $package | Out-Null
+            Copy-Item -LiteralPath target/release/UrlBridge.exe, install/Install.ps1, install/Uninstall.ps1 -Destination $package
+            Copy-Item -LiteralPath lang -Destination (Join-Path $package 'lang') -Recurse
+            $package
+          }
+
+          function Invoke-Script([string]$Script, [string[]]$Arguments) {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $Script @Arguments | Out-Host
+            $LASTEXITCODE
+          }
+
+          function Get-InstalledFiles {
+            Get-ChildItem -LiteralPath $installDir -Recurse -File | Sort-Object FullName | ForEach-Object {
+              "$($_.FullName.Substring($installDir.Length)) $((Get-FileHash -LiteralPath $_.FullName).Hash)"
+            }
+          }
+
+          $first = New-Package 'first'
+          $example = (Resolve-Path config/UrlBridge.example.json).Path
+          $code = Invoke-Script (Join-Path $first 'Install.ps1') @('-ConfigPath', $example)
+          if ($code -ne 0) { throw "The installation failed with exit code $code." }
+          $installed = Get-InstalledFiles
+
+          $second = New-Package 'second'
+          Remove-Item -LiteralPath (Join-Path $second 'lang/fr.lang')
+          Add-Content -LiteralPath (Join-Path $second 'Uninstall.ps1') -Value '# second package'
+          $broken = Join-Path $env:RUNNER_TEMP 'broken.json'
+          Set-Content -LiteralPath $broken -Value 'not json'
+          $code = Invoke-Script (Join-Path $second 'Install.ps1') @('-ConfigPath', $broken)
+          if ($code -ne 2) { throw "The invalid configuration ended with exit code $code instead of 2." }
+          $changed = Compare-Object $installed (Get-InstalledFiles)
+          if ($changed) {
+            $changed | Out-Host
+            throw 'The previous installation was not restored.'
+          }
+
+          $code = Invoke-Script (Join-Path $installDir 'Uninstall.ps1') @()
+          if ($code -ne 0) { throw "Uninstalling failed with exit code $code." }
+          if (Test-Path -LiteralPath $installDir) { throw 'The installation folder was not removed.' }
+          Write-Host 'Install, rollback and uninstall work.'
+
   languages:
     runs-on: ubuntu-latest
     timeout-minutes: 10
