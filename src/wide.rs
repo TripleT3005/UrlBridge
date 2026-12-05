@@ -3,7 +3,12 @@ pub fn to_wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
-pub fn from_wide_pointer(text: *const u16) -> String {
+/// Copies a null-terminated UTF-16 string, typically one returned by Windows.
+///
+/// # Safety
+/// `text` must be null or point to a readable, null-terminated UTF-16 string that stays
+/// valid for the duration of the call.
+pub unsafe fn from_wide_pointer(text: *const u16) -> String {
     if text.is_null() {
         return String::new();
     }
@@ -25,7 +30,7 @@ mod tests {
     fn round_trips_text() {
         let wide = to_wide("Grüße");
         assert_eq!(wide.last(), Some(&0));
-        assert_eq!(from_wide_pointer(wide.as_ptr()), "Grüße");
-        assert_eq!(from_wide_pointer(std::ptr::null()), "");
+        assert_eq!(unsafe { from_wide_pointer(wide.as_ptr()) }, "Grüße");
+        assert_eq!(unsafe { from_wide_pointer(std::ptr::null()) }, "");
     }
 }

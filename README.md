@@ -181,7 +181,7 @@ On every call and during `--validate`, for the configuration, UrlBridge itself a
 - Programs on network shares (UNC paths) are not checked. Write access there is managed on the file server, often with time-based or just-in-time permissions that UrlBridge cannot evaluate; protecting the share is the file server administrator's responsibility.
 
 #### Event log
-Source `UrlBridge` in the *Application* log, with the Windows user of the call. There is no log file.
+Source `UrlBridge` in the *Application* log, with the Windows user of the call. There is no log file. A `%` in the entry is written as the full-width `％`, because the Event Viewer would treat sequences such as `%20` from a percent-encoded link as placeholders and change the text.
 
 | Event ID | Level | Meaning |
 |---|---|---|
@@ -395,7 +395,7 @@ Bei jedem Aufruf und bei `--validate`, für die Konfiguration, UrlBridge selbst 
 - Programme auf Netzwerkfreigaben (UNC-Pfade) werden nicht geprüft. Schreibrechte werden dort auf dem Dateiserver verwaltet, oft zeitlich begrenzt oder erst bei Bedarf vergeben, was UrlBridge nicht bewerten kann; für den Schutz der Freigabe ist der Administrator des Dateiservers verantwortlich.
 
 #### Ereignisprotokoll
-Quelle `UrlBridge` im Protokoll *Anwendung*, mit dem Windows-Benutzer des Aufrufs. Eine Logdatei gibt es nicht.
+Quelle `UrlBridge` im Protokoll *Anwendung*, mit dem Windows-Benutzer des Aufrufs. Eine Logdatei gibt es nicht. Ein `%` steht im Eintrag als breites `％`, weil die Ereignisanzeige Folgen wie `%20` aus einem prozentkodierten Link sonst als Platzhalter behandeln und den Text verändern würde.
 
 | Ereignis-ID | Stufe | Bedeutung |
 |---|---|---|

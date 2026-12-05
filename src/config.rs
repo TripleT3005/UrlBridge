@@ -244,7 +244,7 @@ fn name_problem(name: &str) -> Option<&'static str> {
 
 // Program
 pub fn parse_program(path: &str) -> Result<Program, &'static str> {
-    if path.len() > MAX_PATH_LENGTH {
+    if path.encode_utf16().count() > MAX_PATH_LENGTH {
         return Err("is longer than 259 characters");
     }
     if path.chars().any(char::is_control) {
@@ -831,6 +831,9 @@ mod tests {
             assert!(parse_program(path).is_err(), "{path}");
         }
         assert!(parse_program(&format!(r"C:\{}.exe", "a".repeat(260))).is_err());
+        assert!(parse_program(&format!(r"C:\{}.exe", "ä".repeat(252))).is_ok());
+        assert!(parse_program(&format!(r"C:\{}.exe", "ä".repeat(253))).is_err());
+        assert!(parse_program(&format!(r"C:\{}.exe", "😀".repeat(127))).is_err());
         assert_eq!(
             parse_program(r"\\server\share\tool.exe").unwrap().location,
             Location::Network

@@ -19,15 +19,32 @@ const CONFIG_FILE: &str = "UrlBridge.json";
 const INTERPRETERS: &[&str] = &[
     "bash.exe",
     "cmd.exe",
+    "cmstp.exe",
     "conhost.exe",
     "cscript.exe",
+    "explorer.exe",
+    "forfiles.exe",
+    "hh.exe",
+    "installutil.exe",
+    "java.exe",
+    "javaw.exe",
+    "mmc.exe",
+    "msbuild.exe",
     "msiexec.exe",
     "mshta.exe",
+    "node.exe",
+    "perl.exe",
     "powershell.exe",
     "powershell_ise.exe",
     "pwsh.exe",
+    "py.exe",
+    "pyw.exe",
+    "python.exe",
+    "pythonw.exe",
     "regsvr32.exe",
+    "ruby.exe",
     "rundll32.exe",
+    "wmic.exe",
     "wscript.exe",
     "wsl.exe",
     "wt.exe",
@@ -107,19 +124,22 @@ fn check_program(
         }
         Err(Problem::Unsafe(problem)) => errors.push(format!("{scheme}: {problem}")),
     }
-    let is_interpreter = Path::new(path)
+    if is_interpreter(path) {
+        warnings.push(format!(
+            "{scheme}: {path} is an interpreter. Values from a link can become code there."
+        ));
+    }
+}
+
+fn is_interpreter(path: &str) -> bool {
+    Path::new(path)
         .file_name()
         .and_then(|name| name.to_str())
         .is_some_and(|name| {
             INTERPRETERS
                 .iter()
                 .any(|interpreter| name.eq_ignore_ascii_case(interpreter))
-        });
-    if is_interpreter {
-        warnings.push(format!(
-            "{scheme}: {path} is an interpreter. Values from a link can become code there."
-        ));
-    }
+        })
 }
 
 fn check_program_file(protocol: &Protocol) -> Result<(), Problem> {
@@ -375,6 +395,22 @@ mod tests {
         assert_eq!(fits.map(|content| content.len()), Ok(json::MAX_SIZE));
         assert!(too_large.unwrap_err().ends_with("is larger than 64 KiB."));
         assert!(missing.unwrap_err().contains("cannot be read"));
+    }
+
+    #[test]
+    fn recognizes_interpreters() {
+        for path in [
+            r"C:\Windows\System32\cmd.exe",
+            r"C:\Python313\PYTHON.EXE",
+            r"C:\Program Files\nodejs\node.exe",
+            r"C:\Windows\explorer.exe",
+            r"\\server\share\javaw.exe",
+        ] {
+            assert!(is_interpreter(path), "{path}");
+        }
+        for path in [r"C:\Windows\System32\mstsc.exe", r"C:\Tools\cmd.exe.exe"] {
+            assert!(!is_interpreter(path), "{path}");
+        }
     }
 
     #[test]

@@ -1,6 +1,7 @@
 use windows_sys::Win32::Foundation::LocalFree;
 use windows_sys::Win32::UI::Shell::CommandLineToArgvW;
 
+use crate::cli::{self, Command, UsageError};
 use crate::config::{self, Config};
 use crate::json;
 use crate::plan::{Plan, quote};
@@ -10,6 +11,7 @@ use crate::wide::{from_wide_pointer, to_wide};
 
 // Constants
 const ROUNDS: usize = 20_000;
+const REGISTERED_PROGRAM: &str = r"C:\Program Files\UrlBridge\UrlBridge.exe";
 const CONFIG: &str = r#"{"protocols":[
     {"scheme":"bridge-rdp","name":"Remote Desktop","program":"C:\\Program Files\\Remote Tool\\tool.exe",
      "arguments":["/v:{host}:{port}","--mode","{mode}","--id={id}","--title","Remote \"control\" \\"],
@@ -103,7 +105,7 @@ fn split(command_line: &str) -> Vec<String> {
     let arguments = unsafe { CommandLineToArgvW(wide.as_ptr(), &raw mut count) };
     assert!(!arguments.is_null());
     let result = (0..usize::try_from(count).unwrap())
-        .map(|index| from_wide_pointer(unsafe { *arguments.add(index) }))
+        .map(|index| unsafe { from_wide_pointer(*arguments.add(index)) })
         .collect();
     unsafe {
         LocalFree(arguments.cast());
@@ -141,6 +143,35 @@ fn likely_url(random: &mut Random) -> String {
         url.push('/');
     }
     url
+}
+
+fn assert_safe_plan(plan: &Plan, url: &str) {
+    assert_eq!(plan.arguments.len(), 6, "{url}");
+    let (host, port) = plan.arguments[0]
+        .strip_prefix("/v:")
+        .and_then(|rest| rest.rsplit_once(':'))
+        .unwrap_or_else(|| panic!("{url}"));
+    let id = plan.arguments[3].strip_prefix("--id=").unwrap();
+    for value in [host, port, plan.arguments[2].as_str(), id] {
+        assert!(value::is_safe(value), "{url}");
+        assert_eq!(quote(value), value, "{url}");
+    }
+    assert_eq!(plan.arguments[1], "--mode", "{url}");
+    assert!(
+        matches!(plan.arguments[2].as_str(), "view" | "control"),
+        "{url}"
+    );
+    assert_eq!(plan.arguments[4], "--title", "{url}");
+    assert_eq!(plan.arguments[5], "Remote \"control\" \\", "{url}");
+    assert!(
+        plan.argument_line()
+            .chars()
+            .all(|character| character.is_ascii_graphic() || character == ' '),
+        "{url}"
+    );
+    let mut expected = vec![plan.protocol.program.path.clone()];
+    expected.extend(plan.arguments.iter().cloned());
+    assert_eq!(split(&plan.command_line()), expected, "{url}");
 }
 
 // Tests
@@ -229,27 +260,51 @@ fn accepted_urls_only_fill_placeholders_with_safe_values() {
             continue;
         };
         accepted += 1;
-        assert_eq!(plan.arguments.len(), 6, "{url}");
-        let (host, port) = plan.arguments[0]
-            .strip_prefix("/v:")
-            .and_then(|rest| rest.rsplit_once(':'))
-            .unwrap_or_else(|| panic!("{url}"));
-        let id = plan.arguments[3].strip_prefix("--id=").unwrap();
-        for value in [host, port, plan.arguments[2].as_str(), id] {
-            assert!(value::is_safe(value), "{url}");
-        }
-        assert_eq!(plan.arguments[1], "--mode", "{url}");
-        assert!(
-            matches!(plan.arguments[2].as_str(), "view" | "control"),
-            "{url}"
-        );
-        assert_eq!(plan.arguments[4], "--title", "{url}");
-        assert_eq!(plan.arguments[5], "Remote \"control\" \\", "{url}");
-        let mut expected = vec![plan.protocol.program.path.clone()];
-        expected.extend(plan.arguments.iter().cloned());
-        assert_eq!(split(&plan.command_line()), expected, "{url}");
+        assert_safe_plan(&plan, &url);
     }
     assert!(accepted > 1000, "only {accepted} URLs were accepted");
+}
+
+#[test]
+fn registered_command_line_passes_at_most_one_link() {
+    let config = config();
+    let mut random = Random(0x5EED_F00D_1A7E_D11C);
+    let (mut accepted, mut broken_out) = (0, 0);
+    for round in 0..ROUNDS {
+        let url = if round % 2 == 0 {
+            likely_url(&mut random)
+        } else {
+            random_url(&mut random)
+        };
+        let command_line = format!("\"{REGISTERED_PROGRAM}\" \"{url}\"");
+        let arguments = split(&command_line);
+        if arguments.len() > 2 {
+            broken_out += 1;
+        }
+        assert_eq!(arguments[0], REGISTERED_PROGRAM, "{command_line}");
+        match cli::parse(&arguments[1..]) {
+            Ok(Command::Open(link)) => {
+                assert_eq!(arguments.len(), 2, "{command_line}");
+                if let Ok(plan) = Plan::new(&config, &link) {
+                    accepted += 1;
+                    assert_safe_plan(&plan, &command_line);
+                }
+            }
+            Ok(command) => panic!("{command_line} became {command:?}"),
+            Err(error) => assert!(
+                arguments.len() > 2 || matches!(error, UsageError::UnknownOption(_)),
+                "{command_line}: {error:?}"
+            ),
+        }
+    }
+    assert!(
+        accepted > 1000,
+        "only {accepted} command lines were accepted"
+    );
+    assert!(
+        broken_out > 100,
+        "only {broken_out} links split into more arguments"
+    );
 }
 
 #[test]

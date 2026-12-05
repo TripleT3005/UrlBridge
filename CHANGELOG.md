@@ -13,6 +13,13 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Changed
 - The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
+- `--validate` also warns about Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` and other programs that can turn a value from a link into code.
+
+#### Security
+- A link can no longer change the text of its own event log entry: `%` is logged as `％`, so the Event Viewer does not treat sequences such as `%20` as placeholders.
+
+#### Fixed
+- Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
 
 ### Deutsch
 
@@ -21,6 +28,13 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Geändert
 - Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
+- `--validate` warnt auch bei Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` und weiteren Programmen, bei denen aus einem Wert im Link Code werden kann.
+
+#### Sicherheit
+- Ein Link kann den Text seines eigenen Eintrags im Ereignisprotokoll nicht mehr verändern: `%` wird als `％` protokolliert, damit die Ereignisanzeige Folgen wie `%20` nicht als Platzhalter behandelt.
+
+#### Behoben
+- Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
 
 ## [1.0.0] - 2026-11-24
 
