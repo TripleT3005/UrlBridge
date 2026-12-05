@@ -18,6 +18,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Fixed
 - Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
+- If `Install.ps1` rejects a new configuration or cannot copy the files, it now also restores the language files and `Uninstall.ps1` of the previous installation, not only the exe and the configuration.
 
 #### Security
 - The permission check follows junctions and symbolic links in the path and also checks the folders of the real location, which could otherwise be swapped unnoticed.
@@ -36,6 +37,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 
 #### Behoben
 - Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
+- Lehnt `Install.ps1` eine neue Konfiguration ab oder kann die Dateien nicht kopieren, stellt es jetzt auch die Sprachdateien und `Uninstall.ps1` der bisherigen Installation wieder her, nicht nur die exe und die Konfiguration.
 
 #### Sicherheit
 - Die Rechteprüfung folgt Junctions und symbolischen Links im Pfad und prüft auch die Ordner am tatsächlichen Ort, die sich sonst unbemerkt austauschen ließen.

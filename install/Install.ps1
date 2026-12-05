@@ -89,47 +89,77 @@ if (-not $ConfigPath -and -not (Test-Path -LiteralPath $config -PathType Leaf)) 
     exit $ExitUsage
 }
 
-# Files
-$previousConfig = $null
+# Rollback
+$uninstall = Join-Path $installDir $UninstallName
+$languages = Join-Path $installDir $LanguageFolder
+$previousLanguages = "$languages.previous"
 $previousExe = $null
+$previousUninstall = $null
+$previousConfig = $null
+
+function Restore-PreviousFiles {
+    if ($null -ne $previousExe) {
+        [IO.File]::WriteAllBytes($exe, $previousExe)
+    }
+    if ($null -ne $previousUninstall) {
+        [IO.File]::WriteAllBytes($uninstall, $previousUninstall)
+    }
+    if (Test-Path -LiteralPath $previousLanguages) {
+        if (Test-Path -LiteralPath $languages) {
+            Remove-Item -LiteralPath $languages -Recurse -Force
+        }
+        Move-Item -LiteralPath $previousLanguages -Destination $languages
+    }
+    if ($ConfigPath -and $null -ne $previousConfig) {
+        [IO.File]::WriteAllBytes($config, $previousConfig)
+    }
+    elseif ($ConfigPath -and (Test-Path -LiteralPath $config)) {
+        Remove-Item -LiteralPath $config -Force
+    }
+}
+
+# Files
 try {
     New-Item -ItemType Directory -Path $installDir -Force | Out-Null
+    if (Test-Path -LiteralPath $previousLanguages) {
+        Remove-Item -LiteralPath $previousLanguages -Recurse -Force
+    }
     if (Test-Path -LiteralPath $exe -PathType Leaf) {
         $previousExe = [IO.File]::ReadAllBytes($exe)
     }
+    if (Test-Path -LiteralPath $uninstall -PathType Leaf) {
+        $previousUninstall = [IO.File]::ReadAllBytes($uninstall)
+    }
+    if ($ConfigPath -and (Test-Path -LiteralPath $config -PathType Leaf)) {
+        $previousConfig = [IO.File]::ReadAllBytes($config)
+    }
     Copy-Item -LiteralPath $sourceExe -Destination $exe -Force
-    Copy-Item -LiteralPath $sourceUninstall -Destination (Join-Path $installDir $UninstallName) -Force
+    Copy-Item -LiteralPath $sourceUninstall -Destination $uninstall -Force
     $sourceLanguages = Join-Path $PSScriptRoot $LanguageFolder
     if (Test-Path -LiteralPath $sourceLanguages -PathType Container) {
-        $languages = Join-Path $installDir $LanguageFolder
         if (Test-Path -LiteralPath $languages) {
-            Remove-Item -LiteralPath $languages -Recurse -Force
+            Move-Item -LiteralPath $languages -Destination $previousLanguages
         }
         Copy-Item -LiteralPath $sourceLanguages -Destination $languages -Recurse
     }
     if ($ConfigPath) {
-        if (Test-Path -LiteralPath $config -PathType Leaf) {
-            $previousConfig = [IO.File]::ReadAllBytes($config)
-        }
         Copy-Item -LiteralPath $ConfigPath -Destination $config -Force
     }
 }
 catch {
     Write-Failure "Copying failed: $($_.Exception.Message)"
+    try {
+        Restore-PreviousFiles
+    }
+    catch {
+        Write-Failure "Restoring the previous installation failed: $($_.Exception.Message)"
+    }
     exit $ExitCopyFailed
 }
 
 # Validation
 if ((Invoke-Validation $exe) -ne 0) {
-    if ($null -ne $previousExe) {
-        [IO.File]::WriteAllBytes($exe, $previousExe)
-    }
-    if ($ConfigPath -and $null -ne $previousConfig) {
-        [IO.File]::WriteAllBytes($config, $previousConfig)
-    }
-    elseif ($ConfigPath) {
-        Remove-Item -LiteralPath $config -Force
-    }
+    Restore-PreviousFiles
     if ($null -ne $previousExe) {
         Write-Failure 'The configuration is invalid. The previous installation was restored.'
     }
@@ -137,6 +167,9 @@ if ((Invoke-Validation $exe) -ne 0) {
         Write-Failure 'The configuration is invalid and was not installed.'
     }
     exit $ExitInvalidConfiguration
+}
+if (Test-Path -LiteralPath $previousLanguages) {
+    Remove-Item -LiteralPath $previousLanguages -Recurse -Force
 }
 
 # Protocols
