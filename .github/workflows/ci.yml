@@ -59,3 +59,14 @@ jobs:
         with:
           platforms: x86_64-pc-windows-msvc
           rust-std: "true"
+
+  minimum-rust:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check with the minimum Rust version
+        uses: TripleT3005/TripleT3005/actions/rust-minimum-version@main

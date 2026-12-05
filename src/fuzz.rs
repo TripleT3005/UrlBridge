@@ -129,12 +129,12 @@ fn likely_url(random: &mut Random) -> String {
             url.push('/');
         }
         match random.below(8) {
-            0 => url.push_str(random.pick(URL_PIECES)),
+            0 => url.push_str(random.pick::<&str>(URL_PIECES)),
             1 => {
-                url.push_str(random.pick(slot));
-                url.push_str(random.pick(URL_PIECES));
+                url.push_str(random.pick::<&str>(slot));
+                url.push_str(random.pick::<&str>(URL_PIECES));
             }
-            _ => url.push_str(random.pick(slot)),
+            _ => url.push_str(random.pick::<&str>(slot)),
         }
     }
     if random.below(4) == 0 {
