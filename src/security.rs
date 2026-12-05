@@ -1,3 +1,4 @@
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::path::Path;
 use std::ptr::{self, NonNull};
 
@@ -11,6 +12,10 @@ use windows_sys::Win32::Security::{
 };
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_DIRECTORY, GetDriveTypeW, GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
+};
+use windows_sys::Win32::System::SystemInformation::{
+    COMPUTER_NAME_FORMAT, ComputerNamePhysicalDnsFullyQualified, ComputerNamePhysicalDnsHostname,
+    ComputerNamePhysicalNetBIOS, GetComputerNameExW,
 };
 
 use crate::wide::{from_wide_pointer, to_wide};
@@ -122,7 +127,87 @@ pub fn check_local_program(path: &str) -> Result<(), Problem> {
 }
 
 pub fn check_network_program(path: &str) -> Result<(), Problem> {
+    let server = share_server(path);
+    if is_loopback_name(server) || is_this_computer(server) {
+        return Err(Problem::Unsafe(format!(
+            "{path} is a share on this computer. Use the local path (C:\\...) so that its permissions are checked."
+        )));
+    }
     check_present(path)
+}
+
+// Share servers
+fn share_server(path: &str) -> &str {
+    let server = path
+        .strip_prefix(r"\\")
+        .and_then(|rest| rest.split('\\').next())
+        .unwrap_or_default();
+    // WebDAV shares append the port or SSL to the server: \\server@SSL@8443\share
+    server.split('@').next().unwrap_or_default()
+}
+
+fn is_loopback_name(server: &str) -> bool {
+    let server = server.to_ascii_lowercase();
+    if server == "localhost" || server.ends_with(".localhost") {
+        return true;
+    }
+    // Windows writes IPv6 addresses in UNC paths as 0--1.ipv6-literal.net, with "s" before a zone.
+    if let Some(literal) = server.strip_suffix(".ipv6-literal.net") {
+        let literal = literal.replace('-', ":");
+        let address = literal.split('s').next().unwrap_or_default();
+        return address.parse::<Ipv6Addr>().is_ok_and(|address| {
+            address.is_loopback()
+                || address.is_unspecified()
+                || address.to_ipv4_mapped().is_some_and(is_loopback_ipv4)
+        });
+    }
+    numeric_ipv4(&server).is_some_and(is_loopback_ipv4)
+}
+
+fn is_loopback_ipv4(address: Ipv4Addr) -> bool {
+    address.is_loopback() || address.is_unspecified()
+}
+
+// Windows also resolves the short forms of inet_aton, such as 127.1 or 2130706433.
+fn numeric_ipv4(text: &str) -> Option<Ipv4Addr> {
+    let parts: Vec<u32> = text.split('.').map(numeric_part).collect::<Option<_>>()?;
+    let (last, leading) = parts.split_last()?;
+    if leading.len() > 3 || leading.iter().any(|&part| part > 255) {
+        return None;
+    }
+    let width = 32 - 8 * u32::try_from(leading.len()).ok()?;
+    if width < 32 && last >> width != 0 {
+        return None;
+    }
+    let address = leading
+        .iter()
+        .zip([24, 16, 8])
+        .fold(*last, |address, (part, shift)| address | part << shift);
+    Some(Ipv4Addr::from(address))
+}
+
+fn numeric_part(text: &str) -> Option<u32> {
+    if text.is_empty() || text.starts_with('+') {
+        return None;
+    }
+    if let Some(hex) = text.strip_prefix("0x") {
+        u32::from_str_radix(hex, 16).ok()
+    } else if let Some(octal) = text.strip_prefix('0').filter(|rest| !rest.is_empty()) {
+        u32::from_str_radix(octal, 8).ok()
+    } else {
+        text.parse().ok()
+    }
+}
+
+fn is_this_computer(server: &str) -> bool {
+    [
+        ComputerNamePhysicalNetBIOS,
+        ComputerNamePhysicalDnsHostname,
+        ComputerNamePhysicalDnsFullyQualified,
+    ]
+    .into_iter()
+    .filter_map(computer_name)
+    .any(|name| name.eq_ignore_ascii_case(server))
 }
 
 fn check_present(path: &str) -> Result<(), Problem> {
@@ -179,6 +264,17 @@ fn is_trusted(sid: &str) -> bool {
 }
 
 // Windows
+fn computer_name(format: COMPUTER_NAME_FORMAT) -> Option<String> {
+    let mut length = 0;
+    unsafe { GetComputerNameExW(format, ptr::null_mut(), &raw mut length) };
+    let mut buffer = vec![0u16; usize::try_from(length).ok()?];
+    if unsafe { GetComputerNameExW(format, buffer.as_mut_ptr(), &raw mut length) } == 0 {
+        return None;
+    }
+    let name = String::from_utf16(buffer.get(..usize::try_from(length).ok()?)?).ok()?;
+    Some(name).filter(|name| !name.is_empty())
+}
+
 fn read_descriptor(path: &str) -> Result<Descriptor, u32> {
     let mut owner: PSID = ptr::null_mut();
     let mut dacl: *mut ACL = ptr::null_mut();
@@ -431,5 +527,74 @@ mod tests {
             check_network_program(r"\\urlbridge-missing.invalid\share\tool.exe"),
             Err(Problem::Missing(_))
         ));
+    }
+
+    #[test]
+    fn rejects_shares_on_this_computer() {
+        for path in [
+            r"\\localhost\C$\Windows\System32\whoami.exe",
+            r"\\127.0.0.1\C$\Windows\System32\whoami.exe",
+            r"\\LOCALHOST@SSL@8443\share\tool.exe",
+        ] {
+            assert!(
+                matches!(check_network_program(path), Err(Problem::Unsafe(_))),
+                "{path}"
+            );
+        }
+        let names = [
+            ComputerNamePhysicalNetBIOS,
+            ComputerNamePhysicalDnsHostname,
+            ComputerNamePhysicalDnsFullyQualified,
+        ]
+        .map(computer_name);
+        for name in names.into_iter().flatten() {
+            let path = format!(r"\\{}\share\tool.exe", name.to_lowercase());
+            assert!(
+                matches!(check_network_program(&path), Err(Problem::Unsafe(_))),
+                "{path}"
+            );
+        }
+    }
+
+    #[test]
+    fn recognizes_loopback_servers() {
+        for server in [
+            "localhost",
+            "LocalHost",
+            "app.localhost",
+            "127.0.0.1",
+            "127.255.1.2",
+            "127.1",
+            "127.256",
+            "0x7f.1",
+            "0177.0.0.1",
+            "2130706433",
+            "0.0.0.0",
+            "0",
+            "0--1.ipv6-literal.net",
+            "0--1s4.ipv6-literal.net",
+            "--1.ipv6-literal.net",
+            "--.ipv6-literal.net",
+            "--ffff-7f00-1.ipv6-literal.net",
+        ] {
+            assert!(is_loopback_name(server), "{server}");
+        }
+        for server in [
+            "server",
+            "files.example.com",
+            "localhost-files",
+            "10.0.0.1",
+            "128.0.0.1",
+            "127.0.0.256",
+            "1.2.3.4.5",
+            "+127.0.0.1",
+            "fe80--1.ipv6-literal.net",
+            "2001-db8--1.ipv6-literal.net",
+            "",
+        ] {
+            assert!(!is_loopback_name(server), "{server}");
+        }
+        assert_eq!(share_server(r"\\files@SSL@8443\share\tool.exe"), "files");
+        assert_eq!(share_server(r"\\files\share\tool.exe"), "files");
     }
 }
