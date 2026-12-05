@@ -20,6 +20,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
 
 #### Security
+- The permission check follows junctions and symbolic links in the path and also checks the folders of the real location, which could otherwise be swapped unnoticed.
 - Programs on a share of this computer itself, such as `\\localhost\C$\…`, `\\127.0.0.1\…` or the own computer name, are rejected instead of skipping the permission check that applies to local programs.
 - A link can no longer change the text of its own event log entry: `%` is logged as `％`, so the Event Viewer does not treat sequences such as `%20` as placeholders.
 
@@ -37,6 +38,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
 
 #### Sicherheit
+- Die Rechteprüfung folgt Junctions und symbolischen Links im Pfad und prüft auch die Ordner am tatsächlichen Ort, die sich sonst unbemerkt austauschen ließen.
 - Programme auf einer Freigabe des eigenen Rechners, etwa `\\localhost\C$\…`, `\\127.0.0.1\…` oder der eigene Rechnername, werden abgelehnt, statt die Rechteprüfung für lokale Programme zu umgehen.
 - Ein Link kann den Text seines eigenen Eintrags im Ereignisprotokoll nicht mehr verändern: `%` wird als `％` protokolliert, damit die Ereignisanzeige Folgen wie `%20` nicht als Platzhalter behandelt.
 

@@ -176,6 +176,7 @@ Windows starts `UrlBridge.exe "<link>"` for every link to a registered protocol.
 On every call and during `--validate`, for the configuration, UrlBridge itself and local target programs; the program of the called protocol is checked again right before the confirmation.
 - Only SYSTEM, Administrators and TrustedInstaller may be able to modify the file (write, append, delete, change permissions or owner) and the folder that contains it (the same, plus creating files or subfolders, to prevent DLL planting).
 - In every folder above that, up to the drive root, nobody else may delete or rename entries or change permissions or owner, so that no folder on the path can be swapped. Creating new folders there is tolerated, because Windows allows it on `C:\` by default.
+- If the path passes a junction or symbolic link, the folders of the real location are checked the same way, and a local program must really be on a fixed drive.
 - The owner must be one of these as well. Inherit-only entries such as `CREATOR OWNER` are ignored.
 - Permissions that cannot be read count as a failure.
 - Programs on network shares (UNC paths) are not checked. Write access there is managed on the file server, often with time-based or just-in-time permissions that UrlBridge cannot evaluate; protecting the share is the file server administrator's responsibility.
@@ -391,6 +392,7 @@ Windows startet für jeden Link auf ein registriertes Protokoll `UrlBridge.exe "
 Bei jedem Aufruf und bei `--validate`, für die Konfiguration, UrlBridge selbst und lokale Zielprogramme; das Programm des aufgerufenen Protokolls wird direkt vor der Bestätigung noch einmal geprüft.
 - Nur SYSTEM, Administratoren und TrustedInstaller dürfen die Datei verändern können (schreiben, anhängen, löschen, Rechte oder Besitzer ändern), ebenso den Ordner, in dem sie liegt (dort zusätzlich: Dateien oder Unterordner anlegen, gegen untergeschobene DLLs).
 - In allen Ordnern darüber bis zur Laufwerkswurzel darf niemand sonst Einträge löschen oder umbenennen oder Rechte oder Besitzer ändern, damit kein Ordner auf dem Pfad ausgetauscht werden kann. Das Anlegen neuer Ordner wird dort hingenommen, weil Windows es auf `C:\` standardmäßig erlaubt.
+- Führt der Pfad über eine Junction oder einen symbolischen Link, werden die Ordner am tatsächlichen Ort genauso geprüft, und ein lokales Programm muss auch tatsächlich auf einem fest eingebauten Laufwerk liegen.
 - Auch der Besitzer muss einer von diesen sein. Nur vererbende Einträge wie `CREATOR OWNER` werden ignoriert.
 - Lassen sich die Rechte nicht lesen, gilt das als Fehler.
 - Programme auf Netzwerkfreigaben (UNC-Pfade) werden nicht geprüft. Schreibrechte werden dort auf dem Dateiserver verwaltet, oft zeitlich begrenzt oder erst bei Bedarf vergeben, was UrlBridge nicht bewerten kann; für den Schutz der Freigabe ist der Administrator des Dateiservers verantwortlich.
