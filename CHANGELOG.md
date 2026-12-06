@@ -15,6 +15,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - The folder in the release ZIP is named `UrlBridge-<version>-windows-x64` like the ZIP itself.
 - `--validate` also warns about Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` and other programs that can turn a value from a link into code.
 - The exe no longer needs the Visual C++ Redistributable, because the C runtime is now built in.
+- Updated third-party components: windows-sys 0.101.0.
 
 #### Fixed
 - Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
@@ -22,9 +23,10 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - With Windows set to Chinese (for example `zh-CN`, `zh-TW` or `zh-HK`), UrlBridge now uses the bundled Simplified or Traditional Chinese translation instead of English. `"language": "zh-CN"` in the configuration works the same way.
 
 #### Security
-- The permission check follows junctions and symbolic links in the path and also checks the folders of the real location, which could otherwise be swapped unnoticed.
+- The permission check follows junctions and symbolic links in the path and also checks the folders of the real location, which could otherwise be swapped unnoticed. A local path whose link leads to a network share is rejected; use the UNC path instead.
 - Programs on a share of this computer itself, such as `\\localhost\C$\…`, `\\127.0.0.1\…` or the own computer name, are rejected instead of skipping the permission check that applies to local programs.
 - A link can no longer change the text of its own event log entry: `%` is logged as `％`, so the Event Viewer does not treat sequences such as `%20` as placeholders.
+- Several internal hardenings: the configuration and the language files are limited in size while they are read instead of being checked beforehand, so they cannot grow between check and read, and a helper that reads text returned by Windows is marked as unsafe so that the compiler requires each use to be justified.
 
 ### Deutsch
 
@@ -35,6 +37,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - Der Ordner in der Release-ZIP heißt wie die ZIP selbst `UrlBridge-<Version>-windows-x64`.
 - `--validate` warnt auch bei Python, Node.js, Java, Perl, Ruby, MSBuild, `explorer.exe` und weiteren Programmen, bei denen aus einem Wert im Link Code werden kann.
 - Die exe braucht das Visual C++ Redistributable nicht mehr, weil die C-Laufzeit jetzt eingebaut ist.
+- Fremdkomponenten aktualisiert: windows-sys 0.101.0.
 
 #### Behoben
 - Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
@@ -42,9 +45,10 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - Ist Windows auf Chinesisch eingestellt (etwa `zh-CN`, `zh-TW` oder `zh-HK`), verwendet UrlBridge jetzt die mitgelieferte Übersetzung in vereinfachtem bzw. traditionellem Chinesisch statt Englisch. `"language": "zh-CN"` in der Konfiguration funktioniert ebenso.
 
 #### Sicherheit
-- Die Rechteprüfung folgt Junctions und symbolischen Links im Pfad und prüft auch die Ordner am tatsächlichen Ort, die sich sonst unbemerkt austauschen ließen.
+- Die Rechteprüfung folgt Junctions und symbolischen Links im Pfad und prüft auch die Ordner am tatsächlichen Ort, die sich sonst unbemerkt austauschen ließen. Ein lokaler Pfad, dessen Link auf eine Netzwerkfreigabe führt, wird abgelehnt; stattdessen den UNC-Pfad verwenden.
 - Programme auf einer Freigabe des eigenen Rechners, etwa `\\localhost\C$\…`, `\\127.0.0.1\…` oder der eigene Rechnername, werden abgelehnt, statt die Rechteprüfung für lokale Programme zu umgehen.
 - Ein Link kann den Text seines eigenen Eintrags im Ereignisprotokoll nicht mehr verändern: `%` wird als `％` protokolliert, damit die Ereignisanzeige Folgen wie `%20` nicht als Platzhalter behandelt.
+- Mehrere interne Härtungen: Konfiguration und Sprachdateien werden beim Lesen in der Größe begrenzt statt vorher geprüft, sodass sie zwischen Prüfung und Lesen nicht wachsen können, und eine Hilfsfunktion, die von Windows gelieferten Text liest, ist als unsicher markiert, sodass der Compiler für jede Verwendung eine Begründung verlangt.
 
 ## [1.0.0] - 2026-11-24
 
