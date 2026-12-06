@@ -19,6 +19,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Fixed
 - Program paths with umlauts or other non-ASCII characters are no longer rejected as too long before they reach the Windows limit of 259 characters.
 - If `Install.ps1` rejects a new configuration or cannot copy the files, it now also restores the language files and `Uninstall.ps1` of the previous installation, not only the exe and the configuration.
+- With Windows set to Chinese (for example `zh-CN`, `zh-TW` or `zh-HK`), UrlBridge now uses the bundled Simplified or Traditional Chinese translation instead of English. `"language": "zh-CN"` in the configuration works the same way.
 
 #### Security
 - The permission check follows junctions and symbolic links in the path and also checks the folders of the real location, which could otherwise be swapped unnoticed.
@@ -38,6 +39,7 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 #### Behoben
 - Programmpfade mit Umlauten oder anderen Nicht-ASCII-Zeichen gelten nicht mehr als zu lang, bevor sie die Windows-Grenze von 259 Zeichen erreichen.
 - Lehnt `Install.ps1` eine neue Konfiguration ab oder kann die Dateien nicht kopieren, stellt es jetzt auch die Sprachdateien und `Uninstall.ps1` der bisherigen Installation wieder her, nicht nur die exe und die Konfiguration.
+- Ist Windows auf Chinesisch eingestellt (etwa `zh-CN`, `zh-TW` oder `zh-HK`), verwendet UrlBridge jetzt die mitgelieferte Übersetzung in vereinfachtem bzw. traditionellem Chinesisch statt Englisch. `"language": "zh-CN"` in der Konfiguration funktioniert ebenso.
 
 #### Sicherheit
 - Die Rechteprüfung folgt Junctions und symbolischen Links im Pfad und prüft auch die Ordner am tatsächlichen Ort, die sich sonst unbemerkt austauschen ließen.

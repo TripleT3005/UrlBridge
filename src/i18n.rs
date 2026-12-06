@@ -16,6 +16,9 @@ const EXTENSION: &str = "lang";
 const MAX_FILE_SIZE: u64 = 256 * 1024;
 const MAX_CODE_LENGTH: usize = 35;
 const RIGHT_TO_LEFT: &str = "rtl";
+const SIMPLIFIED_CHINESE: &str = "zh-Hans";
+const TRADITIONAL_CHINESE: &str = "zh-Hant";
+const TRADITIONAL_CHINESE_REGIONS: [&str; 3] = ["TW", "HK", "MO"];
 
 macro_rules! keys {
     ($($name:ident = $key:literal;)*) => {
@@ -280,7 +283,28 @@ fn candidates(code: &str) -> Vec<&str> {
         .rev()
         .collect();
     candidates.insert(0, code);
+    if let Some(script) = script_code(code) {
+        candidates.insert(1, script);
+    }
     candidates
+}
+
+fn script_code(code: &str) -> Option<&'static str> {
+    let mut parts = code.split('-');
+    if !parts.next()?.eq_ignore_ascii_case("zh") {
+        return None;
+    }
+    let traditional = parts.any(|part| {
+        part.eq_ignore_ascii_case("Hant")
+            || TRADITIONAL_CHINESE_REGIONS
+                .iter()
+                .any(|region| part.eq_ignore_ascii_case(region))
+    });
+    Some(if traditional {
+        TRADITIONAL_CHINESE
+    } else {
+        SIMPLIFIED_CHINESE
+    })
 }
 
 fn fallback_chain(code: &str) -> Vec<&str> {
@@ -410,6 +434,43 @@ mod tests {
             "de"
         );
         assert_eq!(candidates("sr-Latn-RS"), ["sr-Latn-RS", "sr-Latn", "sr"]);
+        assert_eq!(candidates("zh-TW"), ["zh-TW", "zh-Hant", "zh"]);
+    }
+
+    #[test]
+    fn maps_chinese_regions_to_scripts() {
+        let available = codes(&["en", "zh-Hans", "zh-Hant"]);
+        for (code, expected) in [
+            ("zh-CN", "zh-Hans"),
+            ("zh-SG", "zh-Hans"),
+            ("zh", "zh-Hans"),
+            ("zh-TW", "zh-Hant"),
+            ("zh-HK", "zh-Hant"),
+            ("zh-MO", "zh-Hant"),
+            ("zh-Hant-TW", "zh-Hant"),
+        ] {
+            assert_eq!(
+                resolve_code(None, &codes(&[code]), &available),
+                expected,
+                "{code}"
+            );
+        }
+        assert_eq!(script_code("de-DE"), None);
+        assert_eq!(script_code("zho"), None);
+    }
+
+    #[test]
+    fn accepts_windows_region_codes_for_chinese() {
+        for code in ["zh-CN", "zh-TW"] {
+            let translations = Translations::load_from(&bundled(), Some(code), &[]);
+            assert!(
+                translations
+                    .warnings()
+                    .iter()
+                    .all(|warning| !warning.contains("has no language file")),
+                "{code}"
+            );
+        }
     }
 
     #[test]
