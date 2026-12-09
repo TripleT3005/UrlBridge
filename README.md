@@ -47,6 +47,8 @@ The messages of the scripts are English.
 
 Run it again to apply a changed configuration or to update the program. `Uninstall.ps1` removes the program, its protocols, the event log source and the entry under *Settings → Apps*, which runs the same script.
 
+`Uninstall.ps1` needs administrator rights as well. Started without them, for example from *Settings → Apps*, it asks for them by UAC and continues in a new window; if the prompt is cancelled or nobody can answer it (as a service or with `powershell.exe -NonInteractive`), it ends with exit code 1.
+
 Both scripts also work from a 32-bit host such as a software distribution client; they restart themselves in 64-bit PowerShell.
 
 #### Exit codes of the scripts
@@ -262,6 +264,8 @@ Das Skript
 Die Meldungen der Skripte sind englisch.
 
 Für eine geänderte Konfiguration oder ein Update das Skript erneut ausführen. `Uninstall.ps1` entfernt das Programm, seine Protokolle, die Ereignisquelle und den Eintrag unter *Einstellungen → Apps*, der dasselbe Skript aufruft.
+
+Auch `Uninstall.ps1` braucht Administratorrechte. Ohne sie gestartet, etwa über *Einstellungen → Apps*, fragt es per UAC danach und läuft in einem neuen Fenster weiter; wird die Abfrage abgebrochen oder kann niemand sie beantworten (als Dienst oder mit `powershell.exe -NonInteractive`), endet es mit Exit-Code 1.
 
 Beide Skripte funktionieren auch aus einem 32-Bit-Host, etwa dem Client einer Softwareverteilung; sie starten sich selbst in der 64-Bit-PowerShell neu.
 
