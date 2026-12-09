@@ -12,7 +12,6 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - The application manifest of `UrlBridge.exe` carries the program version instead of a fixed 1.0.0.0.
 
 #### Fixed
-- Uninstalling from *Settings → Apps* now asks for administrator rights (UAC) instead of ending without removing anything.
 - A link no longer contacts every network share in the configuration: only the program of the link's protocol is looked up, and `--validate` still checks all of them. Before, a file server that could not be reached delayed every link, even to local programs, and even `--help`.
 
 ### Deutsch
@@ -21,7 +20,6 @@ Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Ke
 - Das Anwendungsmanifest von `UrlBridge.exe` trägt die Programmversion statt fest 1.0.0.0.
 
 #### Behoben
-- Die Deinstallation über *Einstellungen → Apps* fragt jetzt nach Administratorrechten (UAC), statt zu enden, ohne etwas zu entfernen.
 - Ein Link kontaktiert nicht mehr jede Netzwerkfreigabe der Konfiguration: Gesucht wird nur das Programm des Protokolls im Link, `--validate` prüft weiterhin alle. Bisher verzögerte ein nicht erreichbarer Dateiserver jeden Link, auch auf lokale Programme, und sogar `--help`.
 
 ## [1.1.0] - 2026-12-07
