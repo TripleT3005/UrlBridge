@@ -1,8 +1,28 @@
 # Changelog
 
-All notable changes to UrlBridge, grouped by version in the style of [Keep a Changelog](https://keepachangelog.com/). The section of each version is used as its release notes. Changes on `main` that are not released yet are collected under [Unreleased] and move into the section of the next version.
+All notable changes to UrlBridge, grouped by version in the style of [Keep a Changelog](https://keepachangelog.com/). The section of each version is used as its release notes. Changes on `dev` that are not released yet are collected under [Unreleased] and move into the section of the next version.
 
-Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Keep a Changelog](https://keepachangelog.com/de/). Der Abschnitt einer Version wird als ihre Release-Notizen verwendet. Änderungen auf `main`, die noch nicht veröffentlicht sind, stehen unter [Unreleased] und wandern mit der nächsten Version in deren Abschnitt.
+Alle wichtigen Änderungen an UrlBridge, gegliedert nach Version im Stil von [Keep a Changelog](https://keepachangelog.com/de/). Der Abschnitt einer Version wird als ihre Release-Notizen verwendet. Änderungen auf `dev`, die noch nicht veröffentlicht sind, stehen unter [Unreleased] und wandern mit der nächsten Version in deren Abschnitt.
+
+## [Unreleased]
+
+### English
+
+#### Changed
+- The application manifest of `UrlBridge.exe` carries the program version instead of a fixed 1.0.0.0.
+
+#### Fixed
+- Uninstalling from *Settings → Apps* now asks for administrator rights (UAC) instead of ending without removing anything.
+- A link no longer contacts every network share in the configuration: only the program of the link's protocol is looked up, and `--validate` still checks all of them. Before, a file server that could not be reached delayed every link, even to local programs, and even `--help`.
+
+### Deutsch
+
+#### Geändert
+- Das Anwendungsmanifest von `UrlBridge.exe` trägt die Programmversion statt fest 1.0.0.0.
+
+#### Behoben
+- Die Deinstallation über *Einstellungen → Apps* fragt jetzt nach Administratorrechten (UAC), statt zu enden, ohne etwas zu entfernen.
+- Ein Link kontaktiert nicht mehr jede Netzwerkfreigabe der Konfiguration: Gesucht wird nur das Programm des Protokolls im Link, `--validate` prüft weiterhin alle. Bisher verzögerte ein nicht erreichbarer Dateiserver jeden Link, auch auf lokale Programme, und sogar `--help`.
 
 ## [1.1.0] - 2026-12-07
 
