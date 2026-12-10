@@ -11,9 +11,10 @@ const RT_MANIFEST: u16 = 24;
 const LANGUAGE_EN_US: u16 = 0x0409;
 const CODE_PAGE_UNICODE: u16 = 1200;
 const MEMORY_FLAGS: u16 = 0x1030;
+const VERSION_PLACEHOLDER: &str = "APP_VERSION";
 const MANIFEST: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="TripleT3005.UrlBridge" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="TripleT3005.UrlBridge" version="APP_VERSION"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
@@ -60,6 +61,7 @@ fn main() {
 
 // Resources
 fn resources() -> Vec<u8> {
+    let version = env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION is set by Cargo");
     let mut file = Vec::new();
     push_resource(&mut file, 0, 0, &[], 0, 0);
     let images = icon_images();
@@ -86,7 +88,7 @@ fn resources() -> Vec<u8> {
         &mut file,
         RT_VERSION,
         1,
-        &version_info(),
+        &version_info(&version),
         MEMORY_FLAGS,
         LANGUAGE_EN_US,
     );
@@ -94,7 +96,7 @@ fn resources() -> Vec<u8> {
         &mut file,
         RT_MANIFEST,
         1,
-        MANIFEST.as_bytes(),
+        manifest(&version).as_bytes(),
         MEMORY_FLAGS,
         LANGUAGE_EN_US,
     );
@@ -150,22 +152,31 @@ fn icon_images() -> Vec<([u8; 8], Vec<u8>)> {
 }
 
 // Version
-fn version_info() -> Vec<u8> {
-    let version = env::var("CARGO_PKG_VERSION").expect("CARGO_PKG_VERSION is set by Cargo");
+fn version_parts(version: &str) -> [u16; 3] {
     let parts: Vec<u16> = version
         .split(['.', '-', '+'])
         .take(3)
         .map(|part| part.parse().unwrap_or(0))
         .collect();
-    let part = |index: usize| u32::from(parts.get(index).copied().unwrap_or(0));
+    let part = |index: usize| parts.get(index).copied().unwrap_or(0);
+    [part(0), part(1), part(2)]
+}
+
+fn manifest(version: &str) -> String {
+    let [major, minor, patch] = version_parts(version);
+    MANIFEST.replace(VERSION_PLACEHOLDER, &format!("{major}.{minor}.{patch}.0"))
+}
+
+fn version_info(version: &str) -> Vec<u8> {
+    let [major, minor, patch] = version_parts(version).map(u32::from);
     let mut fixed = Vec::new();
     for value in [
         0xFEEF_04BD,
         0x0001_0000,
-        (part(0) << 16) | part(1),
-        part(2) << 16,
-        (part(0) << 16) | part(1),
-        part(2) << 16,
+        (major << 16) | minor,
+        patch << 16,
+        (major << 16) | minor,
+        patch << 16,
         0x3F,
         0,
         0x0004_0004,
@@ -180,12 +191,12 @@ fn version_info() -> Vec<u8> {
     let strings = [
         ("CompanyName", "TripleT3005"),
         ("FileDescription", "UrlBridge"),
-        ("FileVersion", version.as_str()),
+        ("FileVersion", version),
         ("InternalName", "UrlBridge"),
         ("LegalCopyright", "Copyright (c) TripleT3005"),
         ("OriginalFilename", "UrlBridge.exe"),
         ("ProductName", "UrlBridge"),
-        ("ProductVersion", version.as_str()),
+        ("ProductVersion", version),
     ];
     let entries: Vec<Vec<u8>> = strings
         .iter()
