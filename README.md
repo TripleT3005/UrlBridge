@@ -22,7 +22,7 @@ Which protocols exist, which program each one starts and which values are allowe
 - Every start, cancellation and rejected link is written to the Windows event log
 - Installation by PowerShell script, suitable for software distribution
 - 38 languages, following the Windows display language; further languages are plain text files
-- No network access, no telemetry (see [Privacy](#privacy))
+- No telemetry and no network access of its own; a network share is only contacted when its program is needed (see [Privacy](#privacy))
 
 ### Installation
 Download `UrlBridge-<version>-windows-x64.zip` from [Releases](../../releases) and extract it. Installation requires administrator rights; UrlBridge is always installed for all users.
@@ -119,7 +119,7 @@ The configuration is `C:\Program Files\UrlBridge\UrlBridge.json`; its location c
 }
 ```
 
-**If the configuration is invalid or unsafe, nothing starts**, not even the protocols that are correct. Every call runs the same check as `--validate`.
+**If the configuration is invalid or unsafe, nothing starts**, not even the protocols that are correct. Every link runs the same check as `--validate`, except that programs on network shares are only looked up for the protocol of the link (see [Privacy](#privacy)).
 
 A target program that does not exist on a computer is not an error of the configuration: `--validate` only warns, the other protocols keep working, and a link to the missing program shows a message that it was not found.
 
@@ -173,7 +173,7 @@ Windows starts `UrlBridge.exe "<link>"` for every link to a registered protocol.
 - UrlBridge loads its own libraries only from the Windows system folder.
 
 #### Permission check
-On every call and during `--validate`, for the configuration, UrlBridge itself and local target programs; the program of the called protocol is checked again right before the confirmation.
+For every link and during `--validate`, for the configuration, UrlBridge itself and local target programs; the program of the called protocol is checked again right before the confirmation.
 - Only SYSTEM, Administrators and TrustedInstaller may be able to modify the file (write, append, delete, change permissions or owner) and the folder that contains it (the same, plus creating files or subfolders, to prevent DLL planting).
 - In every folder above that, up to the drive root, nobody else may delete or rename entries or change permissions or owner, so that no folder on the path can be swapped. Creating new folders there is tolerated, because Windows allows it on `C:\` by default.
 - If the path passes a junction or symbolic link, the folders of the real location are checked the same way, and a local program must really be on a fixed drive.
@@ -194,7 +194,13 @@ Source `UrlBridge` in the *Application* log, with the Windows user of the call. 
 | 5 | Error | Program not found or could not be started |
 
 ### Privacy
-UrlBridge has no network access of its own. It sends and retrieves nothing and does not check for updates. Programs on network shares are read by Windows like any other file. The event log records the Windows user, the protocol, the values and the program of each call.
+UrlBridge has no network access of its own. It sends and retrieves nothing and does not check for updates. The event log records the Windows user, the protocol, the values and the program of each call.
+
+Network access only happens for programs on network shares (UNC paths such as `\\server\share\tool.exe`). To check that such a program exists and to start it, Windows connects to the file server by SMB, or by WebDAV over HTTP or HTTPS if the WebClient service handles the path (for example `\\server@SSL\…`), and signs in with the Windows account that runs UrlBridge. This happens
+- for a link to that protocol, also with `--test`, only for its own program and only after the link has passed validation,
+- with `--validate` for every share in the configuration, so also when `Install.ps1` checks the configuration.
+
+Links to other protocols, rejected links, `--help` and `--version` do not contact any share. If a file server cannot be reached, only links to its programs wait for Windows to give up.
 
 <!-- web:skip -->
 
@@ -238,7 +244,7 @@ Welche Protokolle es gibt, welches Programm sie starten und welche Werte erlaubt
 - Jeder Start, jeder Abbruch und jeder abgelehnte Link steht im Windows-Ereignisprotokoll
 - Installation per PowerShell-Skript, geeignet für die Softwareverteilung
 - 38 Sprachen, je nach Anzeigesprache von Windows; weitere Sprachen sind einfache Textdateien
-- Kein Netzwerkzugriff, keine Telemetrie (siehe [Datenschutz](#datenschutz))
+- Keine Telemetrie und kein eigener Netzwerkzugriff; eine Netzwerkfreigabe wird nur kontaktiert, wenn ihr Programm gebraucht wird (siehe [Datenschutz](#datenschutz))
 
 ### Installation
 `UrlBridge-<Version>-windows-x64.zip` von [Releases](../../releases) herunterladen und entpacken. Die Installation braucht Administratorrechte; UrlBridge wird immer für alle Benutzer installiert.
@@ -335,7 +341,7 @@ Die Konfiguration ist `C:\Program Files\UrlBridge\UrlBridge.json`; der Ort läss
 }
 ```
 
-**Ist die Konfiguration ungültig oder unsicher, startet nichts**, auch nicht die Protokolle, die in Ordnung sind. Jeder Aufruf führt dieselbe Prüfung aus wie `--validate`.
+**Ist die Konfiguration ungültig oder unsicher, startet nichts**, auch nicht die Protokolle, die in Ordnung sind. Jeder Link durchläuft dieselbe Prüfung wie `--validate`, nur werden Programme auf Netzwerkfreigaben allein für das Protokoll des Links gesucht (siehe [Datenschutz](#datenschutz)).
 
 Ein Zielprogramm, das es auf einem Rechner nicht gibt, ist kein Fehler der Konfiguration: `--validate` warnt nur, die anderen Protokolle funktionieren weiter, und ein Link auf das fehlende Programm zeigt eine Meldung, dass es nicht gefunden wurde.
 
@@ -389,7 +395,7 @@ Windows startet für jeden Link auf ein registriertes Protokoll `UrlBridge.exe "
 - UrlBridge lädt seine eigenen Bibliotheken nur aus dem Windows-Systemordner.
 
 #### Rechteprüfung
-Bei jedem Aufruf und bei `--validate`, für die Konfiguration, UrlBridge selbst und lokale Zielprogramme; das Programm des aufgerufenen Protokolls wird direkt vor der Bestätigung noch einmal geprüft.
+Bei jedem Link und bei `--validate`, für die Konfiguration, UrlBridge selbst und lokale Zielprogramme; das Programm des aufgerufenen Protokolls wird direkt vor der Bestätigung noch einmal geprüft.
 - Nur SYSTEM, Administratoren und TrustedInstaller dürfen die Datei verändern können (schreiben, anhängen, löschen, Rechte oder Besitzer ändern), ebenso den Ordner, in dem sie liegt (dort zusätzlich: Dateien oder Unterordner anlegen, gegen untergeschobene DLLs).
 - In allen Ordnern darüber bis zur Laufwerkswurzel darf niemand sonst Einträge löschen oder umbenennen oder Rechte oder Besitzer ändern, damit kein Ordner auf dem Pfad ausgetauscht werden kann. Das Anlegen neuer Ordner wird dort hingenommen, weil Windows es auf `C:\` standardmäßig erlaubt.
 - Führt der Pfad über eine Junction oder einen symbolischen Link, werden die Ordner am tatsächlichen Ort genauso geprüft, und ein lokales Programm muss auch tatsächlich auf einem fest eingebauten Laufwerk liegen.
@@ -410,7 +416,13 @@ Quelle `UrlBridge` im Protokoll *Anwendung*, mit dem Windows-Benutzer des Aufruf
 | 5 | Fehler | Programm nicht gefunden oder Start fehlgeschlagen |
 
 ### Datenschutz
-UrlBridge greift selbst nicht auf das Netzwerk zu. Es sendet nichts, ruft nichts ab und prüft nicht auf Updates. Programme auf Netzwerkfreigaben liest Windows wie jede andere Datei. Das Ereignisprotokoll hält zu jedem Aufruf den Windows-Benutzer, das Protokoll, die Werte und das Programm fest.
+UrlBridge greift selbst nicht auf das Netzwerk zu. Es sendet nichts, ruft nichts ab und prüft nicht auf Updates. Das Ereignisprotokoll hält zu jedem Aufruf den Windows-Benutzer, das Protokoll, die Werte und das Programm fest.
+
+Netzwerkzugriffe gibt es nur für Programme auf Netzwerkfreigaben (UNC-Pfade wie `\\server\freigabe\tool.exe`). Um zu prüfen, ob ein solches Programm vorhanden ist, und um es zu starten, verbindet sich Windows per SMB mit dem Dateiserver, oder per WebDAV über HTTP bzw. HTTPS, wenn der Dienst WebClient den Pfad übernimmt (etwa `\\server@SSL\…`), und meldet sich mit dem Windows-Konto an, unter dem UrlBridge läuft. Das geschieht
+- bei einem Link auf dieses Protokoll, auch mit `--test`, nur für dessen eigenes Programm und erst, nachdem der Link die Prüfung bestanden hat,
+- bei `--validate` für jede Freigabe der Konfiguration, also auch, wenn `Install.ps1` die Konfiguration prüft.
+
+Links auf andere Protokolle, abgelehnte Links, `--help` und `--version` kontaktieren keine Freigabe. Ist ein Dateiserver nicht erreichbar, warten nur Links auf seine Programme, bis Windows aufgibt.
 
 <!-- web:skip -->
 

@@ -148,13 +148,19 @@ fn check_fixed_drive(path: &str) -> Result<(), Problem> {
 }
 
 pub fn check_network_program(path: &str) -> Result<(), Problem> {
+    check_share(path)?;
+    check_present(path)
+}
+
+// Only looks at the path: unlike check_network_program, it does not connect to the server.
+pub fn check_share(path: &str) -> Result<(), Problem> {
     let server = share_server(path);
     if is_loopback_name(server) || is_this_computer(server) {
         return Err(Problem::Unsafe(format!(
             "{path} is a share on this computer. Use the local path (C:\\...) so that its permissions are checked."
         )));
     }
-    check_present(path)
+    Ok(())
 }
 
 // Share servers
