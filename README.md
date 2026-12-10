@@ -27,7 +27,7 @@ Which protocols exist, which program each one starts and which values are allowe
 ### Installation
 Download `UrlBridge-<version>-windows-x64.zip` from [Releases](../../releases) and extract it. Installation requires administrator rights; UrlBridge is always installed for all users.
 
-The program is not signed, so SmartScreen or your antivirus may warn. The ZIP has a `.sha256` file to verify the download, and the release notes link a VirusTotal scan. From the next version on, the ZIP also has a build provenance attestation showing that GitHub Actions built it from this repository; check it with `gh attestation verify FILE --repo TripleT3005/UrlBridge`. Changes are listed in the [changelog](CHANGELOG.md).
+The program is not signed, so SmartScreen or your antivirus may warn. The ZIP has a `.sha256` file to verify the download, and the release notes link a VirusTotal scan. Since version 1.1.0, the ZIP also has a build provenance attestation showing that GitHub Actions built it from this repository; check it with `gh attestation verify FILE --repo TripleT3005/UrlBridge`. Changes are listed in the [changelog](CHANGELOG.md).
 
 1. Write your configuration based on `UrlBridge.example.json` (see [Configuration](#configuration)).
 2. Run the installer from an elevated Windows PowerShell:
@@ -243,7 +243,7 @@ Welche Protokolle es gibt, welches Programm sie starten und welche Werte erlaubt
 ### Installation
 `UrlBridge-<Version>-windows-x64.zip` von [Releases](../../releases) herunterladen und entpacken. Die Installation braucht Administratorrechte; UrlBridge wird immer für alle Benutzer installiert.
 
-Das Programm ist nicht signiert, daher können SmartScreen oder der Virenscanner warnen. Zur ZIP gibt es eine `.sha256`-Datei zum Prüfen des Downloads, und die Release-Notizen verlinken einen VirusTotal-Scan. Ab der nächsten Version hat die ZIP zusätzlich einen Herkunftsnachweis, der zeigt, dass GitHub Actions sie aus diesem Repository gebaut hat; prüfbar mit `gh attestation verify DATEI --repo TripleT3005/UrlBridge`. Änderungen stehen im [Changelog](CHANGELOG.md).
+Das Programm ist nicht signiert, daher können SmartScreen oder der Virenscanner warnen. Zur ZIP gibt es eine `.sha256`-Datei zum Prüfen des Downloads, und die Release-Notizen verlinken einen VirusTotal-Scan. Seit Version 1.1.0 hat die ZIP zusätzlich einen Herkunftsnachweis, der zeigt, dass GitHub Actions sie aus diesem Repository gebaut hat; prüfbar mit `gh attestation verify DATEI --repo TripleT3005/UrlBridge`. Änderungen stehen im [Changelog](CHANGELOG.md).
 
 1. Die eigene Konfiguration nach dem Muster von `UrlBridge.example.json` schreiben (siehe [Konfiguration](#konfiguration)).
 2. Das Installationsskript in einer Windows PowerShell mit Administratorrechten ausführen:
