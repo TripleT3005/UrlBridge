@@ -51,13 +51,40 @@ const INTERPRETERS: &[&str] = &[
 ];
 
 // Loading
+// Looking up a program on a network share makes Windows connect to the file server
+// with the credentials of the user, so only the program of the called protocol is looked up.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shares {
+    LookUp,
+    PathOnly,
+}
+
 struct Loaded {
     config: Config,
     texts: Translations,
     warnings: Vec<String>,
 }
 
-fn load() -> Result<Loaded, Vec<String>> {
+fn load(shares: Shares) -> Result<Loaded, Vec<String>> {
+    let mut loaded = load_settings()?;
+    let mut errors = Vec::new();
+    for protocol in &loaded.config.protocols {
+        check_program(
+            protocol,
+            shares,
+            &loaded.texts,
+            &mut errors,
+            &mut loaded.warnings,
+        );
+    }
+    if errors.is_empty() {
+        Ok(loaded)
+    } else {
+        Err(errors)
+    }
+}
+
+fn load_settings() -> Result<Loaded, Vec<String>> {
     let executable = env::current_exe()
         .ok()
         .and_then(|path| path.to_str().map(str::to_owned))
@@ -67,10 +94,10 @@ fn load() -> Result<Loaded, Vec<String>> {
         .to_str()
         .map(str::to_owned)
         .ok_or_else(|| vec!["The path of the configuration cannot be determined.".to_owned()])?;
-    load_from(&executable, &config_path)
+    load_settings_from(&executable, &config_path)
 }
 
-fn load_from(executable: &str, config_path: &str) -> Result<Loaded, Vec<String>> {
+fn load_settings_from(executable: &str, config_path: &str) -> Result<Loaded, Vec<String>> {
     let mut errors = Vec::new();
     for path in [executable, config_path] {
         if let Err(problem) = security::check_file(path) {
@@ -82,19 +109,12 @@ fn load_from(executable: &str, config_path: &str) -> Result<Loaded, Vec<String>>
     }
     let config = config::parse(&read(config_path).map_err(|problem| vec![problem])?)?;
     let texts = Translations::load(config.language.as_deref());
-    let mut warnings = texts.warnings().to_vec();
-    for protocol in &config.protocols {
-        check_program(protocol, &texts, &mut errors, &mut warnings);
-    }
-    if errors.is_empty() {
-        Ok(Loaded {
-            config,
-            texts,
-            warnings,
-        })
-    } else {
-        Err(errors)
-    }
+    let warnings = texts.warnings().to_vec();
+    Ok(Loaded {
+        config,
+        texts,
+        warnings,
+    })
 }
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
@@ -111,13 +131,14 @@ fn read(path: &str) -> Result<Vec<u8>, String> {
 
 fn check_program(
     protocol: &Protocol,
+    shares: Shares,
     texts: &Translations,
     errors: &mut Vec<String>,
     warnings: &mut Vec<String>,
 ) {
     let path = &protocol.program.path;
     let scheme = &protocol.scheme;
-    match check_program_file(protocol) {
+    match check_program_file(protocol, shares) {
         Ok(()) => {}
         Err(problem @ Problem::Missing(_)) => {
             warnings.push(format!("{scheme}: {}", problem_text(&problem, texts)));
@@ -142,11 +163,12 @@ fn is_interpreter(path: &str) -> bool {
         })
 }
 
-fn check_program_file(protocol: &Protocol) -> Result<(), Problem> {
+fn check_program_file(protocol: &Protocol, shares: Shares) -> Result<(), Problem> {
     let path = &protocol.program.path;
-    match protocol.program.location {
-        Location::Local => security::check_local_program(path),
-        Location::Network => security::check_network_program(path),
+    match (protocol.program.location, shares) {
+        (Location::Local, _) => security::check_local_program(path),
+        (Location::Network, Shares::LookUp) => security::check_network_program(path),
+        (Location::Network, Shares::PathOnly) => security::check_share(path),
     }
 }
 
@@ -159,7 +181,7 @@ fn problem_text(problem: &Problem, texts: &Translations) -> String {
 
 // Commands
 pub fn texts() -> Translations {
-    load().map_or_else(|_| Translations::load(None), |loaded| loaded.texts)
+    load_settings().map_or_else(|_| Translations::load(None), |loaded| loaded.texts)
 }
 
 pub fn usage(texts: &Translations) {
@@ -167,7 +189,7 @@ pub fn usage(texts: &Translations) {
 }
 
 pub fn validate() -> Exit {
-    match load() {
+    match load(Shares::LookUp) {
         Ok(loaded) => {
             let texts = &loaded.texts;
             print_warnings(&loaded.warnings, texts);
@@ -205,7 +227,7 @@ pub fn validate() -> Exit {
 }
 
 pub fn test(url: &str) -> Exit {
-    let loaded = match load() {
+    let loaded = match load(Shares::PathOnly) {
         Ok(loaded) => loaded,
         Err(errors) => {
             print_errors(&errors, &Translations::load(None));
@@ -225,7 +247,7 @@ pub fn test(url: &str) -> Exit {
                     ("command_line", &plan.command_line()),
                 ],
             ));
-            if let Err(problem) = check_program_file(plan.protocol) {
+            if let Err(problem) = check_program_file(plan.protocol, Shares::LookUp) {
                 print_warnings(&[problem_text(&problem, texts)], texts);
             }
             console::print(&texts.text(i18n::CONSOLE_NOTHING_STARTED));
@@ -244,7 +266,7 @@ pub fn test(url: &str) -> Exit {
 pub fn open(url: &str) -> Exit {
     let english = Translations::english();
     let shown_url = eventlog::sanitize(url);
-    let loaded = match load() {
+    let loaded = match load(Shares::PathOnly) {
         Ok(loaded) => loaded,
         Err(errors) => {
             let texts = Translations::load(None);
@@ -292,7 +314,7 @@ pub fn open(url: &str) -> Exit {
         plan.protocol.program.path,
         plan.argument_line()
     );
-    if let Err(problem) = check_program_file(plan.protocol) {
+    if let Err(problem) = check_program_file(plan.protocol, Shares::LookUp) {
         return launch_failed(
             &details,
             &problem.english(),
@@ -375,7 +397,7 @@ mod tests {
         let config = directory.join(CONFIG_FILE);
         fs::write(&executable, b"test").unwrap();
         fs::write(&config, br#"{"protocols":[]}"#).unwrap();
-        let result = load_from(executable.to_str().unwrap(), config.to_str().unwrap());
+        let result = load_settings_from(executable.to_str().unwrap(), config.to_str().unwrap());
         fs::remove_dir_all(&directory).unwrap();
         assert_eq!(result.err().map(|errors| errors.len()), Some(2));
     }
@@ -425,6 +447,7 @@ mod tests {
         for protocol in &config.protocols {
             check_program(
                 protocol,
+                Shares::LookUp,
                 &Translations::english(),
                 &mut errors,
                 &mut warnings,
@@ -435,5 +458,42 @@ mod tests {
         assert!(warnings[0].contains("interpreter"));
         assert!(warnings[1].starts_with("abd:"));
         assert!(warnings[1].contains("was not found"));
+    }
+
+    #[test]
+    fn looks_up_programs_on_shares_only_when_asked() {
+        let json = br#"{"protocols":[
+            {"scheme":"abc","name":"A","program":"\\\\urlbridge-missing.invalid\\share\\tool.exe","arguments":[],"parameters":[]},
+            {"scheme":"abd","name":"B","program":"\\\\localhost\\share\\tool.exe","arguments":[],"parameters":[]},
+            {"scheme":"abe","name":"C","program":"C:\\Windows\\System32\\urlbridge-missing.exe","arguments":[],"parameters":[]}
+        ]}"#;
+        let config = config::parse(json).unwrap();
+        let check = |shares| {
+            let (mut errors, mut warnings) = (Vec::new(), Vec::new());
+            for protocol in &config.protocols {
+                check_program(
+                    protocol,
+                    shares,
+                    &Translations::english(),
+                    &mut errors,
+                    &mut warnings,
+                );
+            }
+            (errors, warnings)
+        };
+
+        let (errors, warnings) = check(Shares::PathOnly);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("abd:"));
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].starts_with("abe:"));
+
+        let (errors, warnings) = check(Shares::LookUp);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("abd:"));
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings[0].starts_with("abc:"));
+        assert!(warnings[0].contains("was not found"));
+        assert!(warnings[1].starts_with("abe:"));
     }
 }
